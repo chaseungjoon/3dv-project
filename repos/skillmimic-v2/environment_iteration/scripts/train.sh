@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Train one iteration with the fixed loop budget, then evaluate + analyze it. HUMAN-RUN (~8 h on the RTX 5070).
 #
-#   bash environment_iteration/scripts/train.sh fix-2          # run it inside tmux
+#   bash environment_iteration/scripts/train.sh [fix-N]        # default fix-6, run inside tmux
 #
 # Interrupted (Ctrl-C, crash, reboot)? Run the SAME command again: it continues from the newest checkpoint
 # (epoch, optimizer, normalizers, ATS weights, RNG; saved every 10 epochs). A finished training is skipped, so
@@ -19,8 +19,8 @@
 # Log: iterations/<it>/logs/train_<time>.log (+ the full trainer output in runs/<run>/train.log)
 source "$(dirname "${BASH_SOURCE[0]}")/_env.sh"
 smv2_require_setup
-[[ $# -eq 1 ]] || { sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
-ei_iteration "$1"
+[[ $# -le 1 && "${1:-}" != -* ]] || { sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
+ei_iteration "$@"
 IT="$ITERATION"
 eval "$("$PY" "$EI_SRC/iterlib.py" proto)" || exit 2
 "$PY" -c "

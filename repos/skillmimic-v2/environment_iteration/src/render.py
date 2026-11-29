@@ -44,6 +44,7 @@ import numpy as np
 SRC = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SRC)
 import iterlib as L  # noqa: E402
+from baseline import BASE_ITERATION  # noqa: E402
 import metrics as MX  # noqa: E402
 
 KEY_NAMES = ["head", "lknee", "rknee", "lelbow", "relbow", "lankle", "rankle"] + [f"lf{i}" for i in range(5)] + \
@@ -364,7 +365,7 @@ def write_index(out_dir, head, evs, mets, rows):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("iteration")
+    p.add_argument("iteration", nargs="?", default=BASE_ITERATION)
     p.add_argument("--clips", default="", help="clips.json (default iterations/<it>/clips.json)")
     p.add_argument("--epoch", type=int, default=None)
     p.add_argument("--seed_run", type=int, default=None)

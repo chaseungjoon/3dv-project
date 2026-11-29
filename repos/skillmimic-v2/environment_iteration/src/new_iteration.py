@@ -8,7 +8,7 @@ Creates iterations/fix-2/ with:
   env.yaml        copy of the parent's env config: edit THIS file for the environment changes
   ITERATION.md    template (changes, hypothesis, validation, results, analysis, videos, human notes, decision)
   clips.json      empty clip request (filled after analysis)
-Refuses to overwrite an existing iteration. --from defaults to the newest existing iteration.
+Refuses to overwrite an existing iteration. --from defaults to the project baseline.
 """
 import argparse
 import datetime
@@ -19,6 +19,7 @@ import sys
 SRC = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SRC)
 import iterlib as L  # noqa: E402
+from baseline import BASE_ITERATION  # noqa: E402
 
 TEMPLATE = """# {name}
 
@@ -75,16 +76,13 @@ Write what you saw per clip: where the hands are, slipping, one-hand vs two-hand
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("name")
-    p.add_argument("--from", dest="parent", default="")
+    p.add_argument("--from", dest="parent", default=BASE_ITERATION)
     p.add_argument("--summary", required=True)
     a = p.parse_args()
     n = L.iter_number(a.name)
-    existing = L.list_iterations()
-    parent = a.parent or (existing[-1] if existing else "")
-    if not parent:
-        sys.exit("no parent iteration exists")
-    if a.name in existing or os.path.exists(os.path.join(L.ITER_DIR, a.name)):
-        sys.exit(f"{a.name} already exists; never overwrite an iteration (pick fix-{L.iter_number(existing[-1]) + 1})")
+    parent = a.parent
+    if os.path.lexists(os.path.join(L.ITER_DIR, a.name)):
+        sys.exit(f"{a.name} already exists; pick an unused iteration name")
     if n <= L.iter_number(parent):
         sys.exit(f"{a.name} must be numbered after its parent {parent}")
     pit = L.load(parent)

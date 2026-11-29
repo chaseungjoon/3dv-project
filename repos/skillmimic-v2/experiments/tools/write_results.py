@@ -1,12 +1,10 @@
-"""Write BASELINE_SKILLMIMIC.md (project root) from the three baseline runs. No GPU, a few seconds.
+"""이전 기준 실험 세 건의 결과를 archive/BASELINE_SKILLMIMIC[_N].md에 기록한다. GPU는 쓰지 않는다.
 
     python experiments/tools/write_results.py            # what write_results.sh runs
 
 Reads experiments/runs/<run>/{run_meta.json, train.log, gpu.csv, nn/} and experiments/results/eval/<mode>/<run>/*.json,
-writes a NEW results document every time, never overwriting an existing one: ../../BASELINE_SKILLMIMIC.md if it
-does not exist yet, otherwise BASELINE_SKILLMIMIC_2.md, _3.md, ... (next free number), with its own figure
-experiments/results/figures/baseline_curves[_N].png. experiments/results/tables/{runs,final,curve}.csv hold the latest. Works on partial results: unfinished runs are reported with
-their status and the command that continues them. Rules and metric definitions: SKILLMIMIC_NOTES.md 1 (project root).
+다음 번호로 보고서와 그림을 저장한다. experiments/results/tables/{runs,final,curve}.csv에는 최신 집계를 쓴다.
+미완료 실험은 현재 상태와 재개 명령을 기록한다. 지표 정의는 archive/SKILLMIMIC_NOTES.md 1절을 참고한다.
 """
 import argparse
 import csv
@@ -23,12 +21,14 @@ import numpy as np
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ROOT = os.path.abspath(os.path.join(REPO, "..", ".."))
+ARCHIVE = os.path.join(ROOT, "archive")
+ARCHIVE_FIGURES = os.path.join(ARCHIVE, os.path.relpath(REPO, ROOT), "experiments", "results", "figures")
 EPOCH_RE = re.compile(r"epoch_num:(\d+) mean_rewards:\[([-\d.eE+na]+)\] fps step: ([\d.]+) fps total: ([\d.]+)")
 NUM_RE = re.compile(r"_(\d{8})\.pth$")
 
 CLIPS = OrderedDict([
     ("drink_cup", dict(name="Drink Cup (컵)", script="run_cup.sh", paper_sr=100.0, paper_ensr=33.9)),
-    ("place_book", dict(name="Place Book (책)", script="run_book.sh", paper_sr=100.0, paper_ensr=82.4)),
+    ("place_book", dict(name="Place Book (책)", script="run_book.sh --legacy", paper_sr=100.0, paper_ensr=82.4)),
     ("place_kettle", dict(name="Place Kettle (주전자)", script="run_kettle.sh", paper_sr=100.0, paper_ensr=49.9, hold=True)),
 ])
 # method per clip (same as experiments/scripts/_common.sh smv2_method). drink_cup and place_book run in the fixed
@@ -167,14 +167,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs_dir", default="experiments/runs")
     ap.add_argument("--eval_dir", default="experiments/results/eval")
-    ap.add_argument("--out", default="", help="explicit output path (overwritten). Default: next free BASELINE_SKILLMIMIC[_N].md in the project root")
-    ap.add_argument("--fig_dir", default="experiments/results/figures")
+    ap.add_argument("--out", default="", help="새 보고서 경로. 기본값은 archive/BASELINE_SKILLMIMIC[_N].md")
+    ap.add_argument("--fig_dir", default=ARCHIVE_FIGURES)
     ap.add_argument("--table_dir", default="experiments/results/tables")
     a = ap.parse_args()
     os.chdir(REPO)
     suffix = ""
     if not a.out:
-        a.out, suffix = next_out(ROOT)
+        os.makedirs(ARCHIVE, exist_ok=True)
+        a.out, suffix = next_out(ARCHIVE)
+    elif os.path.lexists(a.out):
+        ap.error(f"이미 파일이 있습니다. 새 경로를 지정하세요. {a.out}")
+    else:
+        suffix = "_" + os.path.splitext(os.path.basename(a.out))[0]
     out_dir = os.path.dirname(os.path.abspath(a.out))
 
     runs, evals, up_runs, up_evals = {}, {}, {}, {}
@@ -256,7 +261,12 @@ def main():
                     ax[i, 1].legend(fontsize=7)
             os.makedirs(a.fig_dir, exist_ok=True)
             fig_path = os.path.join(a.fig_dir, f"baseline_curves{suffix}.png")  # one figure per document
-            fig.tight_layout(); fig.savefig(fig_path, dpi=100); plt.close(fig)
+            fig.tight_layout()
+            try:
+                with open(fig_path, "xb") as f:
+                    fig.savefig(f, format="png", dpi=100)
+            finally:
+                plt.close(fig)
             fig_rel = os.path.relpath(os.path.abspath(fig_path), out_dir)
         except Exception as e:  # the document must not fail on plotting
             print(f"[results] figure skipped: {e}")
@@ -283,8 +293,7 @@ def main():
     L = ["# SkillMimic-V2 Baseline 결과: Drink Cup / Place Book / Place Kettle", "",
          f"자동 생성 {now} · `repos/skillmimic-v2/write_results.sh` · 코드 `{git_commit()}` · "
          "실행과 상태 `SKILLMIMIC.md` · 규칙, 코드 변경, 컵 진단 `SKILLMIMIC_NOTES.md`", "",
-         "> 자동 생성 문서. `cd repos/skillmimic-v2 && bash write_results.sh`는 기존 문서를 덮어쓰지 않고 다음 번호의 새 문서 "
-         "(`BASELINE_SKILLMIMIC_2.md`, `_3.md`, ...)를 만든다.", "",
+         "> `bash write_results.sh`를 실행하면 `archive/`에 다음 번호의 보고서를 만든다.", "",
          "## 0. 진행 상태", "",
          "| clip | 상태 | 다음 할 일 |", "|---|---|---|"]
     for clip, s in S.items():
@@ -425,9 +434,9 @@ def main():
           "| 체크포인트 (10 epoch마다), train.log, gpu.csv, run_meta.json | `experiments/runs/<run>/` (git 제외). run: `drink_cup_fix_n2048_s0`, `place_book_fix_n2048_s0` (+ 비교용 업스트림 환경 `drink_cup_ours_n2048_s0`, `place_book_ours_n2048_s0`), 보류 `place_kettle_ours_n2048_s0` |",
           "| 체크포인트별 env별 지표, frame별 궤적 | `experiments/results/eval/<det|stoch|stoch_perturb>/<run>/*.json, *.npz` |",
           "| 표 (csv), 그림 | `experiments/results/tables/`, `experiments/results/figures/` |", "",
-          "```bash", "cd repos/skillmimic-v2", "bash run_all.sh                                             # 컵 -> 책 -> 이 문서. 끊겨도 같은 명령으로 이어서",
+          "```bash", "cd repos/skillmimic-v2", "bash run_all.sh --legacy                                    # 컵과 책을 평가한 뒤 보고서 작성",
           "bash write_results.sh                                       # 이 파일", "```", ""]
-    with open(a.out, "w") as f:
+    with open(a.out, "x") as f:
         f.write("\n".join(L))
     print(f"[results] {sum(1 for s in S.values() if s['m'])} run(s) -> {a.out}")
     for clip, s in S.items():

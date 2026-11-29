@@ -7,14 +7,19 @@ LOCK_INFO="$EI/.train.lock.info"  # who holds it (read by status.py and the GPU 
 
 ei_log() { printf '[ei %s] %s\n' "$(date +%H:%M:%S)" "$*"; }
 
-# Validate an iteration name and load its paths as shell variables (RUN_DIR, EVAL_DIR, LOGS_DIR, ...).
+# Resolve an optional iteration before the flags, then load its paths as shell variables.
 ei_iteration() {
-  local it="${1:-}"
-  [[ "$it" =~ ^fix-[0-9]+$ ]] || { echo "iteration name required: fix-<n> (see: $PY $EI_SRC/iterlib.py list)" >&2; exit 2; }
-  local vars
+  local it vars
+  if [[ $# -gt 0 && "$1" != -* ]]; then
+    it="$1"
+    shift
+  else
+    it=$("$PY" "$EI_SRC/baseline.py") || exit 2
+  fi
   vars=$("$PY" "$EI_SRC/iterlib.py" paths "$it") || exit 2
   eval "$vars"
   ITERATION="$it"
+  ITERATION_ARGS=("$@")
 }
 
 # Refuse GPU work while a training holds the lock (12 GB cannot hold training + evaluation). EI_FORCE_GPU=1 skips.

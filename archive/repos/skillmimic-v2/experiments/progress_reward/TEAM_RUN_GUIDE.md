@@ -1,5 +1,7 @@
 # 팀원 실행 안내
 
+이 실행 안내는 이전 `fix` 환경의 progress reward 실험 재현용이다. 이후 실험의 기준 환경은 [fix-6](../../environment_iteration/README.md)이다.
+
 대상: 기존 RTX 5070 Linux/Isaac Gym 환경. 자동 설치하지 않는다. 작업 기준 커밋은 원 저장소 `71e39eb84149cb1ab8fa191d98cb5d1ea352d2a2`이다. 새 파일이 있는 브랜치를 받아 기존 데이터와 encoder를 연결한다. 기존 작업 트리가 더럽다면 먼저 보존하고 별도 checkout을 사용한다. 기존 runs를 이동하거나 덮어쓰지 않는다.
 
 ```bash

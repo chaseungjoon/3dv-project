@@ -6,7 +6,7 @@ Copies <iteration>'s definition (iteration.json; its env.yaml / task classes are
 environment_iteration/.check/<time>/iterations/<iteration>/, then with EI_ITER_DIR pointing there and tiny test
 overrides (20 epochs, 512 training envs = the smallest that fits PPO minibatch 16384 / 32 steps,
 4 eval envs, 1 eval seed):
-  1. scripts/train.sh in its own process group; Ctrl-C (SIGINT to the group) once the first checkpoint exists
+  1. scripts/train.sh (via run_book.sh for the baseline) in its own process group; Ctrl-C once a checkpoint exists
   2. the same command again: must resume (rl_games "resumed full training state"), reach epoch 20, then run
      eval.sh -> analyze -> status by itself
   3. the same command a third time: must skip training (already complete)
@@ -24,6 +24,7 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import iterlib as L  # noqa: E402
+from baseline import BASE_ITERATION  # noqa: E402
 
 
 def run(cmd, env, log, timeout=1800):
@@ -46,7 +47,10 @@ def main():
     env = dict(os.environ, EI_ITER_DIR=os.path.join(root, "iterations"), EI_TEST_EPOCHS="20",
                EI_TEST_NUM_ENVS="512", EI_TEST_EVAL_ENVS="4", PYTHONUNBUFFERED="1")
     log = os.path.join(root, "check.log")
-    train = ["bash", os.path.join(L.EI, "scripts", "train.sh"), name]
+    if name == BASE_ITERATION:
+        train = ["bash", os.path.join(L.REPO, "run_book.sh")]
+    else:
+        train = ["bash", os.path.join(L.EI, "scripts", "train.sh"), name]
     run_dir = os.path.join(it_dir, "runs", L.run_name(name, L.protocol()["train"]["seed"]))
     ok = True
 

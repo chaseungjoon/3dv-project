@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Standard evaluation + analysis of one iteration (protocol.json "eval"). GPU, ~6 min. Agent may run it.
 #
-#   bash environment_iteration/scripts/eval.sh fix-2 [--epoch E] [--force]
+#   bash environment_iteration/scripts/eval.sh [fix-N] [--epoch E] [--force]
 #
 #   1. learning curve: det, 8 envs, at every curve epoch that has a checkpoint (250, 500, ..., 3000)
 #   2. final: epoch 3000 (or --epoch E): stoch 32 envs x seeds 101/102/103, plain and eps-perturbed start
@@ -10,13 +10,14 @@
 # Finished rollouts are skipped (--force redoes them). Refuses to run while a training holds the GPU.
 source "$(dirname "${BASH_SOURCE[0]}")/_env.sh"
 smv2_require_setup
-ei_iteration "${1:-}"; shift
+ei_iteration "$@"
+set -- "${ITERATION_ARGS[@]}"
 EP=() FORCE=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --epoch) EP=(--epoch "$2"); shift 2 ;;
     --force) FORCE=(--force); shift ;;
-    *) echo "unknown argument $1 (usage: eval.sh fix-N [--epoch E] [--force])" >&2; exit 2 ;;
+    *) echo "unknown argument $1 (usage: eval.sh [fix-N] [--epoch E] [--force])" >&2; exit 2 ;;
   esac
 done
 ei_gpu_free_or_exit

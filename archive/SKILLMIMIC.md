@@ -1,5 +1,16 @@
 # SkillMimic-V2 baseline (T09): 상태와 실행 방법
 
+현재 학습·평가 기준은 `repos/skillmimic-v2`의 **fix-6 (`place_book`)**이다.
+
+```bash
+cd repos/skillmimic-v2
+bash run_book.sh                              # fix-6 학습 후 평가
+bash environment_iteration/scripts/eval.sh    # 기존 fix-6 체크포인트 평가
+```
+
+`run_all.sh`도 같은 fix-6 파이프라인을 실행한다. 환경, 결과 경로, 테스트 명령은 [환경 가이드](repos/skillmimic-v2/environment_iteration/README.md)에 있다.
+아래는 10월 컵·책·주전자 재현 실험 기록이다.
+
 T09 baseline. **SkillMimic-V2** (Yu et al., SIGGRAPH 2025, arXiv 2505.02094, 코드 `Ingrid789/SkillMimic-V2@8e05ad7`)를
 RTX 5070 12GB에서 ParaHome clip 세 개(컵, 책, 주전자)에 학습하고, 휴머노이드가 물체를 **쥐고 들어 올리는지** 잰다.
 규칙, 코드 변경, 컵 진단은 `SKILLMIMIC_NOTES.md`. 결과는 `BASELINE_SKILLMIMIC*.md` (자동 생성).
@@ -43,16 +54,16 @@ RTX 5070 12GB에서 ParaHome clip 세 개(컵, 책, 주전자)에 학습하고, 
 
 ```bash
 cd ~/code/3dv-project/repos/skillmimic-v2
-bash run_all.sh          # 2차 전체: 컵 -> 평가 -> 책 -> 평가 -> 결과 문서 (2026-10-12 끝남, BASELINE_SKILLMIMIC_2.md). 다시 실행하면 끝난 것은 건너뛰고 새 번호 문서만 만든다
+bash run_all.sh --legacy # 2차 전체: 컵 -> 평가 -> 책 -> 평가 -> 결과 문서 (2026-10-12 끝남, BASELINE_SKILLMIMIC_2.md). 다시 실행하면 끝난 것은 건너뛰고 새 번호 문서만 만든다
 bash run_cup.sh          # 컵만 (고친 환경): 학습 3000 epoch -> 평가
-bash run_book.sh         # 책만 (고친 환경): 학습 3000 epoch -> 평가. 약 10시간
+bash run_book.sh --legacy # 10월 책 재현: 학습 3000 epoch -> 평가. 약 10시간
 bash run_kettle.sh       # 주전자 (업스트림 환경, 보류), epoch 60부터 이어서
 bash write_results.sh    # 결과 문서만 (GPU 안 씀, 언제든)
 ```
 
 - `run_*.sh` = 학습 3000 epoch (2048 env, 1.97억 샘플, 논문의 20%) → 평가 (250 epoch마다 학습 곡선 + 최종 체크포인트 3가지). 결과 문서는 쓰지 않는다.
 - `write_results.sh`는 기존 문서를 **덮어쓰지 않는다**: 프로젝트 루트에 `BASELINE_SKILLMIMIC_2.md`, `_3.md`, ... (가장 큰 번호 + 1). 그림도 문서마다 따로.
-- `run_all.sh`: 컵, 책(`CLIPS`로 바꿀 수 있음)을 차례로 하고 마지막에 `write_results.sh`까지 한다. 끝난 학습/평가는 건너뛴다.
+- `run_all.sh --legacy`는 컵, 책(`CLIPS`로 바꿀 수 있음)을 차례로 하고 마지막에 `write_results.sh`까지 한다. 끝난 학습/평가는 건너뛴다.
   다른 SkillMimic 작업이 돌고 있으면 끝날 때까지 기다린다. 한 clip이 끝내 실패해도 다음 clip과 결과 문서는 진행한다. 전체 출력은 `experiments/logs/run_all_*.log`.
 
 ### 끊겼을 때
@@ -71,7 +82,7 @@ bash write_results.sh    # 결과 문서만 (GPU 안 씀, 언제든)
 | `EPOCHS` | 3000 | 총 epoch. 끝난 run에 더 큰 값을 주면 거기서부터 더 학습 (`EPOCHS=6000 bash run_cup.sh`) |
 | `TRAIN_RETRIES` | 2 | `run_*.sh`: 학습이 죽었을 때 자동으로 이어 하는 횟수 |
 | `RETRIES` | 2 | `run_all.sh`: clip 하나가 죽었을 때 다시 하는 횟수 |
-| `CLIPS` | `drink_cup place_book` | `run_all.sh`가 할 clip |
+| `CLIPS` | `drink_cup place_book` | `run_all.sh --legacy`가 할 clip |
 | `NUM_ENVS` | 2048 | 메모리 부족일 때만 1536 (run 이름이 바뀐다) |
 | `SEED` | 0 | seed 추가 실험 |
 | `EVAL_EVERY` | 250 | 학습 곡선 평가 간격 (epoch) |

@@ -1,16 +1,10 @@
 # Status
 
-**Current iteration: fix-8** (created 2026-11-28 from **fix-6**)
+**Project baseline: fix-6** (`place_book`). Use it for new training, testing, and experiment controls.
 
-**Phase: waiting for human video notes** (fix-8 trained, evaluated, analyzed; videos rendered 2026-11-28)
+**Latest completed environment experiment: fix-8** (trained and evaluated on 2026-11-28). Its [videos](iterations/fix-8/ITERATION.md#6-videos) document the state-sync trial.
 
-**Next action (human):** watch the fix-8 clips (`video/fix-8/e3000_stoch_s101/`, `video/fix-8/e3000_stoch_perturb_s101/`,
-list and what to look for in [fix-8 ITERATION.md §6](iterations/fix-8/ITERATION.md#6-videos)), write §7, and choose
-the direction for fix-9 (§8). Agent suggestion with the evidence: [§5](iterations/fix-8/ITERATION.md#5-failure-analysis-agent).
-Fix-8 (fix-6 + state sync) lost fix-6's walk and lunges like fix-7, so a second training seed of fix-6 would show
-whether fix-6's walk is reproducible before the next change. Fix-7's §7 video notes are still empty.
-
-The loop has reached fix-8. Fix-1 through fix-7 were trained and analyzed. Target: task success >= 70% (stoch, 96 episodes, epoch 3000).
+**Next research question.** On fix-6, compare task engagement and carry progress against the existing reward from matched starts. Test from frame 2 and from post-pickup states to distinguish a reward incentive to skip a phase from a loss of ability to reach or execute it. The [team proposal](../../../PROPOSAL.md) and [earlier matched-start study](../../../archive/TASK_AVOIDANCE_RESULTS.md) motivate this comparison.
 
 ## Results (cumulative)
 
@@ -28,6 +22,21 @@ Best so far: **fix-6** with 1% task success (target not reached).
 | fix-7 | fix-6 | book tracking method experiment: increase position weight from 30 to 60 and add a sign-invariant rotation reward | analyzed | **0%** (0-4%) | 0% | 16% | 77% | 48% | 94% | off_path 91% @67, lag 4% @67, lead 4% @62 | drop 61% @126, fall 96% @130 |
 | fix-8 | fix-6 | state sync (U1): reward, object termination and own-start capture use the post-step simulator state and its reference frame; fix-6 environment otherwise | analyzed | **0%** (0-4%) | 0% | 6% | 91% | 44% | 99% | off_path 90% @64, lead 7% @62, no_lift 1% @65 | drop 96% @125, fall 100% @126 |
 <!-- AUTO-STATUS:END -->
+
+## Task-avoidance baseline check
+
+The saved fix-6 deterministic curve flags epochs 1000 and 1250 for a matched-start follow-up. Across eight clean frame-2 episodes per checkpoint, mean clip reward rose from 58.9 to 61.5 while held frames fell from 73.9 to 29.0 and in-clip falls rose from 0/8 to 8/8. The extra reward came before carry. The trainer's mean episode reward also rose from 19.1 to 21.7 when averaged over ±25 epochs. This comparison is exploratory and comes from one training seed. [Fix-6 report](iterations/fix-6/analysis/e3000/REPORT.md)
+
+A separate stochastic pilot on the same training run used 32 environments per evaluation seed (101/102/103) at each start and checkpoint. The deterministic carry regression at epoch 2500 did not repeat against epoch 2250. The frame-85 starts show that the epoch-2500 policy can carry from the reference pickup state.
+
+| Epoch | Frame-2 clip reward | Frame-2 held travel (m) | Frame-85 clip reward | Frame-85 held travel (m) |
+|---|---:|---:|---:|---:|
+| 2250 | 61.7 | 1.09 | 31.8 | 1.11 |
+| 2500 | 64.3 | 1.16 | 30.6 | 1.09 |
+| 2750 | 81.5 | 1.46 | 34.1 | 1.11 |
+| 3000 | 87.9 | 1.61 | 41.5 | 1.12 |
+
+Clip reward sums the undiscounted reward over live steps in the remaining reference clip and excludes the first step because of stale reward state after reset. Held travel is the maximum horizontal displacement toward the endpoint while the book is at least 5 cm above its desk height and within 20 cm of a wrist. The next comparison should also score 60-step discounted return with the training object-termination rule. Use frame 2 for end-to-end behavior, a near-pickup start for the transition, and a post-pickup start for carry capability. Calibrate the repeatability criterion on repeated rollouts before testing the same question on an independent training seed.
 
 ## Where each iteration fails (agent summary, newest first)
 
@@ -121,6 +130,7 @@ Best so far: **fix-6** with 1% task success (target not reached).
 | 2026-11-25 | fix-7 trained (3,000 epochs, 4 sessions incl. 3 resumes) and evaluated: 0.0% task (0-4%), 77% lift, 93.8% fell in clip, 15.6% paper success; rotation error fell (carry 37 -> 21 deg) but walk_up 90% -> 0% (fall_fwd 94% @130, forward lunge); §2 hypothesis falsified; videos rendered (ITERATION.md §4-6). Best iteration stays fix-6 | agent |
 | 2026-11-28 | fix-8 = fix-6 + `stateSync` (U0 instrumentation + U1 state sync of the human's `TalkFile_3DV_Fix6_환경_업데이트_분석_및_실행계획.md` §13), parent fix-6 (fix-7's reward change dropped). Measured on fix-6 (`src/probes/state_timing.py`): the reward of step k+1 rewarded the pre-step state s_k (one-step credit delay, stale first reward), the book termination and own-start filter read s_k while the capture stored s_{k+1} one frame behind its reference. Fix-8 computes reward, terminations and capture on s_{k+1} with reference frame sframe+k+1; observation, reward weights, physics, ATS / own-start settings and the evaluation trace (protocol v1) unchanged. Effective termination height 0.30 m (env.yaml 0.25 not read) kept | human (brief) / agent (implementation, probes) |
 | 2026-11-28 | fix-8 trained (3,000 epochs) and evaluated: 0.0% task (0-4%), 91% lift, 99% fell in clip, 6.2% paper success; walk_up 90% -> 1%, fall_fwd 96% @126 (same lunge as fix-7 with fix-6's reward weights); pickup peak error 17.2 -> 24.6 cm; §2 hypothesis falsified; videos rendered (ITERATION.md §4-6). Best iteration stays fix-6. Agent suggests a fix-6 seed-1 run to measure run variance before fix-9 (protocol decision for the team) | agent |
+| 2026-11-29 | Selected fix-6 as the project baseline for subsequent `place_book` training and testing. Return to the task-avoidance question using this environment. | user |
 
 ## Notes
 

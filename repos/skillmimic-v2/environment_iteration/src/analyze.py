@@ -23,6 +23,7 @@ import numpy as np
 SRC = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SRC)
 import iterlib as L  # noqa: E402
+from baseline import BASE_ITERATION  # noqa: E402
 import metrics as MX  # noqa: E402
 
 KEY_FRAMES = [0, 30, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 147]
@@ -272,7 +273,7 @@ def report(name, epoch, summary):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("iteration")
+    p.add_argument("iteration", nargs="?", default=BASE_ITERATION)
     p.add_argument("--epoch", type=int, default=None)
     p.add_argument("--seed_run", type=int, default=None)
     a = p.parse_args()

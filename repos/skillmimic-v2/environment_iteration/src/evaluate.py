@@ -25,6 +25,7 @@ SRC = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SRC)
 import iterlib as L  # noqa: E402
 import metrics as MX  # noqa: E402
+from baseline import BASE_ITERATION  # noqa: E402
 
 
 def git_commit():
@@ -70,7 +71,7 @@ def save(path, res, S, np):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("iteration")
+    p.add_argument("iteration", nargs="?", default=BASE_ITERATION)
     p.add_argument("--part", required=True, choices=["curve", "final"])
     p.add_argument("--epoch", type=int, default=None, help="final: evaluate this epoch instead of the budget")
     p.add_argument("--seed_run", type=int, default=None, help="training seed (default protocol train.seed)")

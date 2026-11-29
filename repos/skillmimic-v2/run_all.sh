@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
-# SkillMimic-V2 baseline 2차: 컵 -> 책 -> 결과 문서까지 자동으로. 둘 다 고친 환경(method fix, 프로젝트 루트 SKILLMIMIC_NOTES.md 4절).
-#   bash run_all.sh     # tmux 안에서 권장. 남은 컵(약 1시간) + 책(약 10시간) + 평가(clip당 약 15분)
+# bash run_all.sh runs the current place_book baseline. The October sweep is available with --legacy.
+if [[ "${1:-}" != --legacy ]]; then
+  if [[ -n "${CLIPS:-}" ]]; then
+    echo 'CLIPS selects tasks in the October sweep. Use bash run_all.sh --legacy.' >&2
+    exit 2
+  fi
+  exec bash "$(dirname "${BASH_SOURCE[0]}")/run_book.sh" "$@"
+fi
+[[ $# -eq 1 ]] || { echo 'usage: bash run_all.sh --legacy' >&2; exit 2; }
 #
 # 순서 (clip마다 experiments/scripts/run_baseline.sh = 학습 -> 평가):
 #   1. 컵 drink_cup_fix_n2048_s0: 마지막 체크포인트부터 이어서 3000 epoch -> 평가 (250 epoch마다 + 최종 3가지)
 #   2. 책 place_book_fix_n2048_s0: 처음부터 3000 epoch -> 평가
-#   3. bash write_results.sh -> 프로젝트 루트에 새 문서 BASELINE_SKILLMIMIC_2.md (기존 문서는 덮어쓰지 않음, 다음 번호)
+#   3. bash write_results.sh -> 프로젝트 루트의 archive/에 다음 번호로 결과 문서 작성
 # 끊겨도 같은 명령을 다시 실행하면 된다: 끝난 학습과 평가는 건너뛰고, 끊긴 곳(10 epoch마다 체크포인트)부터 이어서 한다.
 # 학습이 죽으면 (예: GPU 메모리 부족) run_baseline.sh가 2번, 그래도 안 되면 여기서 RETRIES번(기본 2) 더 이어서 한다.
 #   그래도 안 되는 clip은 건너뛰고 다음 clip으로 간다. 결과 문서는 항상 마지막에 쓴다 (끝나지 않은 clip은 상태로 적힌다).
@@ -68,7 +75,7 @@ smv2_log "=== 결과 문서 작성 (write_results.sh) ==="
 bash write_results.sh
 for c in $CLIPS; do smv2_log "  $(status "$c")"; done
 if [[ -n "$FAILED" ]]; then
-  smv2_log "=== run_all 끝, 끝나지 않은 clip:$FAILED. 원인을 고친 뒤 bash run_all.sh 를 다시 실행하면 이어서 한다 (결과 문서는 새 번호로 다시 쓴다) ==="
+  smv2_log "=== run_all 끝, 끝나지 않은 clip:$FAILED. 원인을 고친 뒤 bash run_all.sh --legacy 를 다시 실행하면 이어서 한다 (결과 문서는 새 번호로 다시 쓴다) ==="
   exit 1
 fi
 smv2_log "=== run_all 끝: $CLIPS 학습, 평가, 결과 문서 완료. 로그 $LOG ==="

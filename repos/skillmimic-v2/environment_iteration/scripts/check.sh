@@ -2,7 +2,7 @@
 # Validation of the loop's code. Agent runs it after every code change (both parts stay well under 30 min).
 #
 #   bash environment_iteration/scripts/check.sh                 # CPU, ~15 s: syntax, metric regression, protocol, iterations
-#   bash environment_iteration/scripts/check.sh --gpu fix-2     # + end-to-end on GPU in a scratch folder, ~5-8 min:
+#   bash environment_iteration/scripts/check.sh --gpu [fix-N]   # + end-to-end on GPU in a scratch folder, ~5-8 min:
 #                                                               #   20-epoch train, Ctrl-C, resume, auto eval/analysis, video
 source "$(dirname "${BASH_SOURCE[0]}")/_env.sh"
 FAIL=0
@@ -32,9 +32,10 @@ done
 "$PY" "$EI_SRC/fingerprint.py" imported fix-1 2>/dev/null | tail -1 | sed 's/^/  /'
 
 if [[ "${1:-}" == --gpu ]]; then
-  IT="${2:?usage: check.sh --gpu fix-N}"
+  shift
+  ei_iteration "$@"
   ei_gpu_free_or_exit
-  "$PY" "$EI_SRC/tests/pipeline_check.py" "$IT" "${@:3}" || FAIL=1
+  "$PY" "$EI_SRC/tests/pipeline_check.py" "$ITERATION" "${ITERATION_ARGS[@]}" || FAIL=1
 fi
 (( FAIL == 0 )) && echo "[check] ALL PASS" || echo "[check] FAILED"
 exit "$FAIL"

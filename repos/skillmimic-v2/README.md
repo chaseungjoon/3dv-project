@@ -1,4 +1,4 @@
-> **3DV project:** what we run here and how (T09 baseline on ParaHome cup / book / kettle) is in [`SKILLMIMIC.md`](../../SKILLMIMIC.md) at the project root (details: `SKILLMIMIC_NOTES.md`). Below is the upstream README.
+> **3DV 프로젝트.** ParaHome `place_book`의 학습·평가 기준은 fix-6이다. 실행 방법과 결과는 [저장소 안내](../../README.md)와 [기준 실험](../../BASELINE.md)에 있다.
 
 <div align="center">
 <h2><font color="#3c9ff7"> SkillMimic-V2</font>: Learning Robust and Generalizable Interaction Skills from Sparse and Noisy Demonstrations</h2>

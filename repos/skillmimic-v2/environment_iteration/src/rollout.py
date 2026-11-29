@@ -22,6 +22,7 @@ SRC = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SRC)
 import iterlib as L  # noqa: E402
 import launch  # noqa: E402
+from baseline import BASE_ITERATION  # noqa: E402
 
 WRIST_R, WRIST_L = 10, 33          # jRightWrist, jLeftWrist (asset body order; evaluate.py WRIST_IDS)
 REF_OBJ_POS = slice(366, 369)      # object position in _curr_ref_obs (evaluate.py)
@@ -199,7 +200,7 @@ def consts(env):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("iteration")
+    p.add_argument("iteration", nargs="?", default=BASE_ITERATION)
     p.add_argument("--epoch", type=int, required=True)
     p.add_argument("--seed_run", type=int, default=None, help="training seed of the run (default protocol seed)")
     p.add_argument("--num_envs", type=int, default=8)
