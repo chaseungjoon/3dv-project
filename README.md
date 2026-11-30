@@ -1,18 +1,19 @@
-# T09 휴머노이드 조작 복구 실험
+# T09 휴머노이드 책 운반 정책 전환 실험
 
-Isaac Gym의 ParaHome `place_book`에서 책을 든 휴머노이드가 교란을 겪은 뒤 어떻게 원래 과제를 끝낼 수 있는지 연구한다. 현재 구성은 SkillMimic-V2 Fix6로 집기와 운반을 시작하고, 책을 안정적으로 든 상태에서 마지막 구간 정책에 제어를 넘긴다. 최종 성공은 책을 든 채 목표 위치 10 cm·방향 30° 이내를 10스텝 유지하는 것이다.
+Isaac Gym의 ParaHome `place_book`에서 책을 운반하는 휴머노이드를 연구한다. SkillMimic-V2의 기본 정책 Fix6로 책을 집고 운반을 시작한다. 운반이 흔들릴 때 마지막 위치와 방향을 맞추는 정책 B로 **언제 바꿔야** 과제를 더 자주 마치는지 확인한다. 최종 성공은 책을 든 채 목표 위치 10 cm, 방향 30° 이내를 10스텝 연속 유지하는 것이다.
 
-동일 슬롯 재생의 집기 후 충격 조건에서 **같은 Fix6 인계 19.8% → 마지막 구간 정책 인계 34.9%**로 최종 성공률이 올랐다. 정상 시작은 **21.4% → 28.1%**였고, 차이의 95% 신뢰구간에 0이 포함됐다. 다음 실험은 안정 상태에 제때 돌아오지 못하는 교란에서 기존 정책과 더 이른 인계를 비교한다. [실험 결과와 원자료](PLAN.md#완료한-실험)
+중간 세기 교란에서 불안정 신호가 발생한 137회 중 **즉시 B는 17회**, **안정 후 B는 8회** 성공했다. 전체 576회에서는 각각 **25.0%와 21.9%**였다. 새 계획은 평가 절차를 소규모로 검증하고, 다른 교란 시점·방향에서 결과를 반복한 뒤, 같은 상태에서 Fix6로 0·3·5·10·20스텝 더 진행했을 때의 차이를 측정한다. 상태에 따라 기다리는 편이 유리한 경우가 확인되면 간단한 선택기를 시험한다. [실험 결과와 원자료](PLAN.md#완료한-실험)
 
 ## 문서
 
 | 문서 | 내용 |
 | --- | --- |
+| [NEWPLAN.md](NEWPLAN.md) | 후속 실험 원안과 전체 설계 |
 | [PROPOSAL.md](PROPOSAL.md) | 연구 질문, 확인한 결과와 남은 가설 |
-| [PLAN.md](PLAN.md) | 실험별 수치, 다음 검증 순서와 학습 예상 시간 |
+| [PLAN.md](PLAN.md) | 완료 실험 기록과 단계별 평가·판정 기준 |
 | [TODO.md](TODO.md) | 완료 항목과 다음 실행 목록 |
 | [BASELINE.md](BASELINE.md) | 원본 Fix6 설정, 기준 성능과 원자료 |
-| [상세 복구 프로토콜](repos/skillmimic-v2/experiments/recoverability/PROTOCOL.md) | 복구 PPO, 후보·라벨·추정기 설계와 장기 실험 예산 |
+| [이전 복구 프로토콜](repos/skillmimic-v2/experiments/recoverability/PROTOCOL.md) | 별도 복구 동작과 목표 선택을 다시 검토할 때 참고할 설계 |
 | [archive/](archive/README.md) | 이전 팀 제출본, 과제 회피·진행 보상 실험 기록 |
 
 ## 저장소 안내
@@ -76,27 +77,43 @@ bash environment_iteration/scripts/eval.sh
 
 다른 기준 환경을 재현할 때는 스크립트에 `fix-N`을 명시한다. 새 기준 환경은 `bash environment_iteration/scripts/new_iteration.sh fix-9 "변경 내용"`처럼 아직 쓰지 않은 이름으로 만든다. 기본 부모는 fix-6이다. 이전 컵·책 실험은 `bash run_all.sh --legacy`로 실행할 수 있다. [보관 문서](archive/README.md)
 
-## 실험 실행
+## 지금 할 일
+
+먼저 같은 상태를 재현할 수 있는지, Fix6에서 다시 Fix6로 넘기는 절차만으로 결과가 달라지는지 확인한다. 전이 실험은 기존 중간 교란의 완료 결과와 그때 사용한 Fix6·B 체크포인트를 읽는다. 저장소 루트에서 CPU로 입력과 배치 구성을 확인할 수 있다.
+
+```bash
+./scripts/run_recovery_transfer.sh --dry-run
+```
+
+기본 입력으로 본 평가 64개 배치가 구성되는 것을 확인했다. GPU에서 기본 동작을 먼저 살펴보려면 `./scripts/run_recovery_transfer.sh --smoke`를 실행한다. 이 옵션은 한 시드의 72개 시작 상태를 평가한다. 새 계획에서 요구한 기존 중간 교란의 32~64개 검증과 Fix6 반복·Sham 비교는 별도로 준비한다. [단계 0 검증 절차](PLAN.md#단계-0-소규모-실행으로-평가-절차-검증)
+
+검증을 통과하면 새 교란의 본 평가를 실행한다. RTX 5070 기준 기존 예상은 26~32분이다.
+
+```bash
+./scripts/run_recovery_transfer.sh
+```
+
+실행 시 출력 폴더가 표시된다. `REPORT.md`, `summary.json`, `episodes.csv`에서 결과를 볼 수 있다. Ctrl+C로 중단한 뒤 같은 명령으로 재개하면 완료 배치를 재사용한다. 별도 실행은 `--out`으로 지정한다. 전환 지연 비교와 상태 기반 선택기는 계획 단계다. [전이 실험 실행·재개와 출력 경로](repos/skillmimic-v2/experiments/recovery_transfer/README.md)
+
+## 완료 실험 재현
 
 저장소 루트에서 실험에 해당하는 스크립트 하나를 실행한다. 각 스크립트가 해당 실험의 준비·실행·평가·보고서 생성을 처리한다. GPU 실험은 한 번에 하나씩 실행한다.
 
-| 실험 | 실행 명령 | RTX 5070 소요 시간 |
+| 실험 | 실행 명령 | RTX 5070 소요 시간 또는 실행 안내 |
 | --- | --- | --- |
 | 복구 목표 선택 MVP | `./scripts/run_recoverability_mvp.sh` | 약 20분 |
 | 마지막 구간 보상 A/B | `./scripts/run_terminal_ab.sh` | 약 40~50분 예상 |
 | 병렬 슬롯에서 정책 인계 | `./scripts/run_terminal_handoff.sh` | 약 4~6분 |
 | 동일 슬롯에서 정책 인계 재생 | `./scripts/run_terminal_handoff_replay.sh` | 약 11분 |
 | 불안정 구간 인계 시점 비교 | `./scripts/run_recovery_timing.sh` | 약 12~15분 예상 |
+| 별도 복구 정책 파일럿 | `./scripts/run_recovery_ppo.sh` | [실행 안내](repos/skillmimic-v2/experiments/recovery_ppo/README.md) |
+| 짧은 복구 정책 적용 후 B로 인계 | `./scripts/run_recovery_short_handoff.sh` | [실행 안내](repos/skillmimic-v2/experiments/recovery_short_handoff/README.md) |
+| 책과 손목 거리 신호 비교 | `./scripts/run_recovery_separation.sh` | [실행 안내](repos/skillmimic-v2/experiments/recovery_separation/README.md) |
+| 중간 세기 교란에서 즉시 B 평가 | `./scripts/run_recovery_moderate.sh` | [실행 안내](repos/skillmimic-v2/experiments/recovery_moderate/README.md) |
 
-가장 최근 결과를 재현하려면 아래 명령을 실행한다. 같은 시작 상태에서 **원본 Fix6**, **같은 Fix6로 인계**, **마지막 구간 정책으로 인계**를 비교한다.
-
-```bash
-./scripts/run_terminal_handoff_replay.sh
-```
-
-인계 실험은 완료된 마지막 구간 A/B의 체크포인트를 사용한다. 새 A/B를 실행했다면 시작할 때 표시된 결과 폴더를 인계 스크립트의 `--training-run /path/to/run`으로 지정한다. 파일 설치 및 체크포인트 준비는 위 실행 준비 절을 따른다. [A/B 실행 안내](repos/skillmimic-v2/experiments/terminal_ab/README.md) · [인계 실행 안내](repos/skillmimic-v2/experiments/terminal_handoff/README.md) · [동일 슬롯 실행 안내](repos/skillmimic-v2/experiments/terminal_handoff_replay/README.md) · [인계 시점 비교 안내](repos/skillmimic-v2/experiments/recovery_timing/README.md)
+인계 실험은 완료된 마지막 구간 A/B의 체크포인트를 사용한다. `--training-run`을 받는 인계 스크립트에서는 새 A/B 결과 폴더를 그 옵션에 전달한다. [A/B 실행 안내](repos/skillmimic-v2/experiments/terminal_ab/README.md) · [인계 실행 안내](repos/skillmimic-v2/experiments/terminal_handoff/README.md) · [동일 슬롯 실행 안내](repos/skillmimic-v2/experiments/terminal_handoff_replay/README.md) · [인계 시점 비교 안내](repos/skillmimic-v2/experiments/recovery_timing/README.md)
 
 - 인계 실험은 Ctrl+C 후 **같은 명령으로 재개**한다. 완료된 기록을 재사용하고 중단된 시드 또는 정책·시드만 다시 실행한다. 인계를 새로 평가하려면 `--out`으로 새 폴더를 지정한다.
 - 복구 MVP와 A/B는 처음 생성된 결과 폴더를 같은 옵션의 `--out`으로 지정해 재개한다. A/B는 중단된 학습의 마지막 저장 체크포인트부터 이어 간다.
-- `--smoke`는 축소 검증을 실행한다. 보고서는 결과 폴더의 `REPORT.md`에 있고, `--report-only --out /path/to/run`으로 저장된 결과를 다시 집계할 수 있다.
+- 실험별 지원 옵션은 `--help`로 확인한다. `--smoke`가 있는 실험에서는 축소 검증을 실행할 수 있다. 보고서는 결과 폴더의 `REPORT.md`에 있고, `--report-only --out /path/to/run`으로 저장된 결과를 다시 집계할 수 있다.
 - 새 실험 진입점은 `scripts/`에 둔다. 내부 구현과 실험 전용 도구는 해당 실험 디렉터리에 둔다.
