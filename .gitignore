@@ -16,6 +16,7 @@ __pycache__/
 .vscode/
 .idea/
 .claude/
+AGENTS.md
 .DS_Store
 
 # Isaac Gym env: NVIDIA's package is not redistributable, the torch wheel is 170MB,

@@ -1,18 +1,18 @@
 # T09 휴머노이드 조작 복구 실험
 
-Isaac Gym의 ParaHome `place_book`에서 시연을 따라 책을 옮기던 휴머노이드가 실패한 뒤 원래 과제를 끝낼 수 있는지 연구한다. SkillMimic-V2 **fix-6**을 기본 수행 정책으로 사용하고, 책을 든 뒤 경로를 벗어나거나 파지가 불안정해지는 상태를 다룬다.
+Isaac Gym의 ParaHome `place_book`에서 책을 든 휴머노이드가 교란을 겪은 뒤 어떻게 원래 과제를 끝낼 수 있는지 연구한다. 현재 구성은 SkillMimic-V2 Fix6로 집기와 운반을 시작하고, 책을 안정적으로 든 상태에서 마지막 구간 정책에 제어를 넘긴다. 최종 성공은 책을 든 채 목표 위치 10 cm·방향 30° 이내를 10스텝 유지하는 것이다.
 
-복구 정책이 선택한 목표에 도달하면 fix-6에 제어권을 돌려준다. 후보별 최종 과제 성공 확률을 반복 rollout으로 학습하고, **같은 복구 정책에서 학습된 목표 선택(B4)과 거리 기반 목표 선택(B3)**을 비교한다. 첫 단계는 정상적으로 책을 든 상태에서 fix-6이 과제를 끝낼 수 있는지 확인하고, 동일한 실패 상태에서 복구 목표를 바꾸면 성공률이 달라지는지 측정하는 것이다. 현재 수치는 fix-6 기준 실험에서 얻었으며, 복구 방법의 성능은 실험 예정이다. [기준 결과](BASELINE.md) · [연구 계획](PLAN.md)
+동일 슬롯 재생의 집기 후 충격 조건에서 **같은 Fix6 인계 19.8% → 마지막 구간 정책 인계 34.9%**로 최종 성공률이 올랐다. 정상 시작은 **21.4% → 28.1%**였고, 차이의 95% 신뢰구간에 0이 포함됐다. 다음 실험은 안정 상태에 제때 돌아오지 못하는 교란에서 기존 정책과 더 이른 인계를 비교한다. [실험 결과와 원자료](PLAN.md#완료한-실험)
 
 ## 문서
 
 | 문서 | 내용 |
 | --- | --- |
-| [PROPOSAL.md](PROPOSAL.md) | 복구 연구 질문, 가설과 범위 |
-| [PLAN.md](PLAN.md) | 실험 순서, 단계별 진행 조건과 주평가 |
-| [RECOVERABILITY_EXPERIMENT_PLAN.md](RECOVERABILITY_EXPERIMENT_PLAN.md) | 상세 프로토콜, 구현안과 계산 예산 |
-| [TODO.md](TODO.md) | 현재 할 일과 완료 조건 |
-| [BASELINE.md](BASELINE.md) | fix-6 설정, 측정 결과와 원자료 |
+| [PROPOSAL.md](PROPOSAL.md) | 연구 질문, 확인한 결과와 남은 가설 |
+| [PLAN.md](PLAN.md) | 실험별 수치, 다음 검증 순서와 학습 예상 시간 |
+| [TODO.md](TODO.md) | 완료 항목과 다음 실행 목록 |
+| [BASELINE.md](BASELINE.md) | 원본 Fix6 설정, 기준 성능과 원자료 |
+| [상세 복구 프로토콜](repos/skillmimic-v2/experiments/recoverability/PROTOCOL.md) | 복구 PPO, 후보·라벨·추정기 설계와 장기 실험 예산 |
 | [archive/](archive/README.md) | 이전 팀 제출본, 과제 회피·진행 보상 실험 기록 |
 
 ## 저장소 안내
@@ -21,6 +21,7 @@ Isaac Gym의 ParaHome `place_book`에서 시연을 따라 책을 옮기던 휴�
 
 | 경로 | 내용 |
 | --- | --- |
+| [`scripts/`](scripts/) | 실험별 실행 진입점 |
 | [`repos/skillmimic-v2/`](repos/skillmimic-v2/) | 이 프로젝트에서 쓰는 학습·평가 코드와 실행 스크립트 |
 | [`repos/skillmimic-v2/skillmimic/`](repos/skillmimic-v2/skillmimic/) | 환경, 정책, 모션과 자산 |
 | [`repos/skillmimic-v2/environment_iteration/`](repos/skillmimic-v2/environment_iteration/) | 환경 정의, 공통 평가 규칙, 분석·영상 도구 |
@@ -75,18 +76,26 @@ bash environment_iteration/scripts/eval.sh
 
 다른 기준 환경을 재현할 때는 스크립트에 `fix-N`을 명시한다. 새 기준 환경은 `bash environment_iteration/scripts/new_iteration.sh fix-9 "변경 내용"`처럼 아직 쓰지 않은 이름으로 만든다. 기본 부모는 fix-6이다. 이전 컵·책 실험은 `bash run_all.sh --legacy`로 실행할 수 있다. [보관 문서](archive/README.md)
 
-## 복구 실험 준비
+## 실험 실행
 
-하루 안에 연구 방향을 판단하려면 위 실행 준비와 fix-6 3,000 epoch 체크포인트를 갖춘 뒤 저장소 루트에서 실행한다. GPU는 한 번에 한 작업이 사용한다.
+저장소 루트에서 실험에 해당하는 스크립트 하나를 실행한다. 각 스크립트가 해당 실험의 준비·실행·평가·보고서 생성을 처리한다. GPU 실험은 한 번에 하나씩 실행한다.
+
+| 실험 | 실행 명령 | RTX 5070 소요 시간 |
+| --- | --- | --- |
+| 복구 목표 선택 MVP | `./scripts/run_recoverability_mvp.sh` | 약 20분 |
+| 마지막 구간 보상 A/B | `./scripts/run_terminal_ab.sh` | 약 40~50분 예상 |
+| 병렬 슬롯에서 정책 인계 | `./scripts/run_terminal_handoff.sh` | 약 4~6분 |
+| 동일 슬롯에서 정책 인계 재생 | `./scripts/run_terminal_handoff_replay.sh` | 약 11분 |
+
+가장 최근 결과를 재현하려면 아래 명령을 실행한다. 같은 시작 상태에서 **원본 Fix6**, **같은 Fix6로 인계**, **마지막 구간 정책으로 인계**를 비교한다.
 
 ```bash
-./run_recoverability_mvp.sh
+./scripts/run_terminal_handoff_replay.sh
 ```
 
-기본 실행 한도는 23시간이며, 모든 평가가 끝나면 종료한다. 기본 구성은 개발·평가 split 각각에 자연 실패와 충격 조건을 144회차씩 실행하고, 후보마다 최대 8회 이어서 수행한다. 첫 출력에 결과 폴더가 표시된다. 중단 후 같은 설정과 `--out /path/to/run`을 사용하면 완료된 평가부터 재사용한다. 실행 확인만 하려면 `./run_recoverability_mvp.sh --smoke`를 사용한다. 저장된 결과로 보고서만 다시 만들려면 `./run_recoverability_mvp.sh --report-only --out /path/to/run`을 실행한다.
+두 인계 실험은 완료된 마지막 구간 A/B의 체크포인트를 사용한다. 새 A/B를 실행했다면 시작할 때 표시된 결과 폴더를 인계 스크립트의 `--training-run /path/to/run`으로 지정한다. 파일 설치 및 체크포인트 준비는 위 실행 준비 절을 따른다. [A/B 실행 안내](repos/skillmimic-v2/experiments/terminal_ab/README.md) · [인계 실행 안내](repos/skillmimic-v2/experiments/terminal_handoff/README.md) · [동일 슬롯 실행 안내](repos/skillmimic-v2/experiments/terminal_handoff_replay/README.md)
 
-1. **기준 재현.** 평가 규칙 v1의 정상·초기 교란 조건과 프레임 45·85 시작을 실행한다. 실제 rollout에서 안정적으로 책을 들었던 상태가 과제 끝까지 이어졌는지 확인한다.
-2. **복구 목표 비교.** 자연 실패에서는 행동 이력을 맞추고, 책에 수평 충격을 가하기 직전에는 물리 상태와 history를 복제한다. 실패 시점에서 상태 일치를 검증한 뒤 현재·이전·이후 anchor와 그대로 진행하는 조건을 비교한다. 제어 조건을 복제해 물리 엔진의 반복 편차를 잰다.
-3. **목표 선택 평가.** 같은 fix-6 위상 제어기를 사용해 거리 기반 선택, 학습된 기하·물리 상태 기반 선택과 경험적 oracle을 비교한다. 추정기 학습에는 개발 split을 쓰고 최종 비교는 독립 split의 시드, 충격 시점과 크기에서 수행한다.
-
-결과는 기본적으로 `repos/skillmimic-v2/experiments/runs/fix6_recoverability/mvp_*/`에 저장한다. `REPORT.md`에서 판단과 신뢰구간, `summary.json`에서 수치, CSV와 NPZ에서 회차별 결과와 궤적을 확인한다. 연구용 PPO 복구 정책은 이 실험의 목표 선택 가능성이 확인된 뒤 학습한다. 이 MVP의 판단 범위는 fix-6 위상 제어기와 후보 목표 집합이다. [실행 목록](TODO.md) · [상세 실험 계획](RECOVERABILITY_EXPERIMENT_PLAN.md)
+- 인계 실험은 Ctrl+C 후 **같은 명령으로 재개**한다. 완료된 기록을 재사용하고 중단된 시드 또는 정책·시드만 다시 실행한다. 인계를 새로 평가하려면 `--out`으로 새 폴더를 지정한다.
+- 복구 MVP와 A/B는 처음 생성된 결과 폴더를 같은 옵션의 `--out`으로 지정해 재개한다. A/B는 중단된 학습의 마지막 저장 체크포인트부터 이어 간다.
+- `--smoke`는 축소 검증을 실행한다. 보고서는 결과 폴더의 `REPORT.md`에 있고, `--report-only --out /path/to/run`으로 저장된 결과를 다시 집계할 수 있다.
+- 새 실험 진입점은 `scripts/`에 둔다. 내부 구현과 실험 전용 도구는 해당 실험 디렉터리에 둔다.

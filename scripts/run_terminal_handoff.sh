@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-export TERMINAL_AB_CALLER="$PWD"
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+export TERMINAL_HANDOFF_CALLER="$PWD"
 source "$root/repos/skillmimic-v2/environment_iteration/scripts/_env.sh"
-entry="$SMV2_REPO/experiments/terminal_ab/run.py"
+entry="$SMV2_REPO/experiments/terminal_handoff/runner.py"
 
 for option in "$@"; do
   case "$option" in
-    --cpu-check|--dry-run|--report-only|-h|--help)
+    --dry-run|--cpu-check|--report-only|-h|--help)
       export CUDA_VISIBLE_DEVICES=""
-      exec "$PY" "$entry" "$@"
-      ;;
+      exec "$PY" "$entry" "$@" ;;
   esac
 done
 
@@ -27,4 +26,5 @@ if command -v nvidia-smi >/dev/null; then
     exit 4
   fi
 fi
+
 exec "$PY" "$entry" "$@"

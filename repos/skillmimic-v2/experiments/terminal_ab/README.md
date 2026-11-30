@@ -10,8 +10,8 @@
 저장소 루트에서 실행한다.
 
 ```bash
-./run_terminal_ab.sh --cpu-check
-./run_terminal_ab.sh --dry-run
+./scripts/run_terminal_ab.sh --cpu-check
+./scripts/run_terminal_ab.sh --dry-run
 ```
 
-GPU를 사용할 수 있을 때 `./run_terminal_ab.sh --smoke`로 작은 실행을 확인한 뒤 `./run_terminal_ab.sh`로 본 실험을 실행한다. 기본값은 1,024개 환경에서 조건당 200 epoch, 조건당 6,553,600 PPO 스텝이다. 시작할 때 출력된 결과 폴더에서 진행 로그와 `REPORT.md`를 확인할 수 있다. 같은 설정과 `--out`으로 다시 실행하면 완료된 단계를 재사용하고, 중단된 학습은 해당 조건의 최근 체크포인트에서 이어간다. 재개 시 시뮬레이터 회차는 저장된 샘플 순서에서 새로 초기화한다.
+GPU를 사용할 수 있을 때 `./scripts/run_terminal_ab.sh --smoke`로 작은 실행을 확인한 뒤 `./scripts/run_terminal_ab.sh`로 본 실험을 실행한다. 기본값은 1,024개 환경에서 조건당 200 epoch, 조건당 6,553,600 PPO 스텝이다. 시작할 때 출력된 결과 폴더에서 진행 로그와 `REPORT.md`를 확인할 수 있다. 같은 설정과 `--out`으로 다시 실행하면 완료된 단계를 재사용하고, 중단된 학습은 해당 조건의 최근 체크포인트에서 이어간다. 재개 시 시뮬레이터 회차는 저장된 샘플 순서에서 새로 초기화한다.

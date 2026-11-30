@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 export RECOVERABILITY_RUN_CWD="$PWD"
 source "$project_root/repos/skillmimic-v2/environment_iteration/scripts/_env.sh"
 entry="$SMV2_REPO/experiments/recoverability/mvp.py"

@@ -1,9 +1,8 @@
-# Recoverability Learning — Fix6 기반 실험 계획
+# Fix6 기반 복구 실험 상세 프로토콜
 
-> **연구 제목(가안):** Task-Conditioned Recoverability Learning for Physics-Based Humanoid Object Manipulation  
-> **부제:** Learning to Select Recovery Targets and Resume Demonstrated Skills  
-> **기준:** 3dv-project / SkillMimic-V2 / fix-6 / ParaHome `place_book`  
-> **작성일:** 2026-11-29 · v0.1 (실험 전 계획서)
+연구 제목 가안은 *Task-Conditioned Recoverability Learning for Physics-Based Humanoid Object Manipulation*, 부제는 *Learning to Select Recovery Targets and Resume Demonstrated Skills*다. 기준은 3dv-project의 SkillMimic-V2 Fix6와 ParaHome `place_book`이다.
+
+2026-11-29 v0.1 초안에서 복구 정책, 목표 선택, 평가, 계산 예산과 재현성 설계를 옮겼다. 단계별 수치와 신규 경로는 구체적인 후속 실험을 정할 때 쓰는 설계값이다. 완료된 MVP·마지막 구간 A/B·동일 슬롯 인계 실측과 다음 실험의 우선순위는 프로젝트 연구 계획에서 관리한다. [연구 계획][plan] · [실행 목록](../../../../TODO.md)
 
 ## 0. 연구 요약 및 실행 원칙
 
@@ -22,8 +21,7 @@ Fix6 policy → 실제 실패 상태 수집 → 복수의 복구 목표 생성
 - 1차 범위: 책을 이미 들어 올린 뒤 발생하는 `off_path`, 시간 불일치 및 부분적인 파지 불안정. 책상 주변의 물체 재접근은 후속 범위로 둔다.
 - 제외: 낙상 후 기립, 바닥에서 책 다시 집기, 새로운 물체 전체에 대한 일반화, 실물 로봇 검증.
 - Fix6 원본 및 기존 평가 규칙 v1은 수정하지 않는다. 연구용 설정과 결과를 별도 경로에 둔다.
-- 모든 수치 중 출처가 명시된 기준 결과 외에는 초기 실험 설계값이다. 제안 방법의 성능은 아직 측정하지 않았다.
-- 본 계획은 공개 저장소 문서와 설정을 확인하여 작성했다. 실제 코드 실행, 체크포인트 로딩 및 simulator state 복원 가능성은 검증하지 않았다.
+- 목표 조건부 복구 정책 PPO와 이를 기반으로 한 B3/B4 비교는 후속 실험이다. 구현된 동일 슬롯 재생의 검증 결과와 실행 시드는 연구 계획의 결과 표 및 실행 manifest에서 확인한다.
 
 ## 1. Baseline 분석과 연구 필요성
 
@@ -56,7 +54,7 @@ Fix6 policy → 실제 실패 상태 수집 → 복수의 복구 목표 생성
 
 ### 1.3 기존 연구 계획과의 관계
 
-기존 [PLAN.md][plan]은 보상과 과제 행동의 불일치를 분석한다. 본 연구는 이를 대체하지 않고 후속 질문을 다룬다. 특히 Fix6가 정상적인 post-grasp 상태에서도 최종 배치를 수행하지 못한다면, 복구 모듈의 개선 효과를 최종 성공률로 확인하기 어렵다. 이 경우 §6의 nominal continuation 검사를 먼저 수행하고, 공통 nominal policy를 개선하거나 연구 범위를 운반 재개로 제한해야 한다.
+보상과 과제 행동의 불일치는 [이전 연구 기록](../../../../archive/README.md)에 정리했다. 이번 연구는 §6의 정상 집기 이후 평가에서 확인한 최종 구간의 병목을 다룬다. 후속 복구 목표 비교에는 같은 기본 집기·운반 정책과 마지막 구간 정책을 사용해, 인계 이후 경로를 맞춘다. [현재 연구 계획][plan]
 
 ## 2. 연구 가설과 기여 후보
 
@@ -78,7 +76,7 @@ Fix6 policy → 실제 실패 상태 수집 → 복수의 복구 목표 생성
 - $x_t$: estimator가 실제로 관측할 수 있는 상태 특징. simulator 내부 정보 사용 여부를 명시한다.
 - $g$: 원래 과제의 목표. 1차 연구에서는 동일한 `place_book` 목표를 고정한다.
 - $z_j$: 후보 복구 목표. 물리적으로 가능한 post-grasp 상태 또는 참조 재개 지점.
-- $\pi_N$: nominal policy. 기본적으로 고정된 Fix6 checkpoint.
+- $\pi_N$: 인계 뒤 원래 과제를 이어 가는 공통 정책. 초기 계획의 기준은 고정된 Fix6 체크포인트였다. 이후 비교에는 검증된 Fix6 집기·운반과 마지막 구간 정책을 같은 규칙으로 연결한다.
 - $\pi_R(a\mid x,z_j)$: 후보 목표에 조건화된 recovery policy.
 - $H_R$: 복구에 허용되는 control steps. 초기값 60, validation에서 30/60/90을 비교 가능.
 - $H$: 전체 평가 deadline. full episode는 300 control steps; snapshot 평가는 원래 episode에서 남은 시간만 사용한다.
@@ -127,9 +125,9 @@ $$
 
 ### 4.2 Functional task success (주지표)
 
-`place_book` 시연의 마지막 상태 및 실제 목적을 먼저 영상과 데이터로 확인한다. 책을 목표 지지면에 내려놓는 과제라면 아래 기준을 사용한다. 만약 clip이 운반 중 종료된다면 release/support 조건을 임의로 요구하지 말고, 실제 clip의 목표 위치·방향·보유 상태를 기준으로 재정의한다. 이 정의는 **test 결과를 보기 전에** 고정한다.
+`place_book` 시연은 책을 든 상태로 끝난다. 최종 성공은 책을 든 채 목표 위치 오차 ≤ 0.10 m, 책의 물리적 대칭을 반영한 방향 오차 ≤ 30°를 10 control steps 연속 유지하는 경우다. 제한 시간과 낙상 기준을 적용하며, 보유 여부에 책 높이와 손목 거리 지표를 사용한다. [구현된 판정](simulation.py)
 
-초기 제안: 목표 위치 오차 ≤ 0.10 m, 목표 회전 오차 ≤ 30° (책의 물리적 대칭 고려), 안정적인 최종 상태 10 consecutive control steps 유지, deadline 내 달성, 낙상 없음. 배치 과제라면 책의 지지면 접촉과 손의 release 및 낮은 물체 속도를 추가한다. 접촉 정보를 확보할 수 없으면 geometry와 velocity proxy를 명시하고 영상으로 검증한다.
+다른 시연을 검증할 때는 마지막 상태와 과제 목표를 영상과 데이터에서 확인하고 test 전에 성공 기준을 고정한다. 물체를 내려놓는 과제에는 지지면 접촉, 손 release와 낮은 물체 속도를 포함한다. 접촉 정보가 부족하면 geometry와 velocity proxy를 명시하고 영상으로 검증한다.
 
 ### 4.3 복구 사건과 handoff
 
@@ -167,7 +165,7 @@ Isaac Gym의 접촉 solver 내부 상태를 완전하게 복원할 수 있다고
 
 - train/validation/test = 60/20/20% (episode 단위 group split).
 - 같은 원본 episode의 snapshot, 모든 후보 rollout 및 교란 파생 상태는 같은 split에 둔다.
-- 기존 평가 seed 101/102/103은 재현·개발용. 201/202/203은 최종 독립 평가용으로 남겨둔다. 필요하면 추가 독립 seed를 사전 지정한다.
+- 기존 평가 seed 101/102/103은 v1 재현·개발용이다. v0.1에서 제안한 독립 시드는 201/202/203이었다. 시행된 MVP와 인계 실험에서 실제 사용한 시드는 각 실행 manifest에 기록되어 있다. 후속 실험은 새 독립 시드를 사전 지정한다.
 - test snapshot, test label, test 교란 강도 결과를 학습/정규화/목표 library/threshold 선택에 사용하지 않는다.
 - snapshot pool은 고정된 Fix6 또는 공통 nominal policy에서 생성한다. 제안 방법이 스스로 쉬운 실패만 선택하여 평가 분모를 바꾸지 못하게 한다.
 
@@ -185,7 +183,7 @@ Isaac Gym의 접촉 solver 내부 상태를 완전하게 복원할 수 있다고
 
 산출물: `baseline_reproduction.csv`, `nominal_continuation.csv`, `snapshot_restore_check.json`, 정상/실패 영상, frame별 물체 및 몸 상태.
 
-**Gate G0:** 기존 평가와 재현 결과가 큰 차이를 보이면 원인을 해결하기 전 학습하지 않는다. 정상 anchor에서 nominal continuation 성공률이 매우 낮으면 (초기 운영 기준 50% 미만) 복구 후 최종 성공을 학습하기 위한 양성 라벨이 부족할 수 있다. 이 경우 기존 PLAN의 진행 보상 등으로 공통 nominal policy를 개선한 후 모든 비교군에 동일하게 적용하거나, 운반 재개를 주지표로 제한하고 최종 배치 개선 주장은 보류한다. 기준은 test 공개 전 확정한다.
+**Gate G0.** 기존 평가와 재현 결과가 큰 차이를 보이면 원인을 해결한 뒤 학습한다. 정상 anchor에서 nominal continuation 성공률이 낮으면 (초기 운영 기준 50% 미만) 복구 후 최종 성공을 학습하는 양성 라벨이 부족할 수 있다. 초기 계획은 공통 정책을 개선하거나 주지표를 운반 재개로 좁히는 것이었다. MVP 결과를 바탕으로 두 지표를 모두 보고하고, 공통 마지막 구간 정책의 인계 효과를 별도로 확인했다. [실측 결과][plan]
 
 ## 7. 실험 E1 — Failure Landscape & 후보별 복구 가능성 분석
 
@@ -411,7 +409,7 @@ repos/skillmimic-v2/experiments/runs/fix6_recoverability/
 
 ## 14. 계산 예산과 일정
 
-Fix6 기준 3,000 epochs = 196.608M transitions / 약 8.3 GPU hours. 같은 환경 수와 rollout length를 가정하면 500 epochs = 32.768M transitions / 약 1.38 h, 1,000 epochs = 65.536M / 약 2.77 h. 새 reset 및 goal conditioning, 라벨 생성의 오버헤드는 별도로 측정한다.
+아래는 초기 전체 복구 연구의 설계 예산이다. 현재 우선순위와 200~300 epoch 소규모 실험의 실측 기반 추정은 연구 계획에 있다. Fix6 기준 3,000 epochs = 196.608M transitions / 약 8.3 GPU hours. 같은 환경 수와 rollout length를 가정하면 500 epochs = 32.768M transitions / 약 1.38 h, 1,000 epochs = 65.536M / 약 2.77 h. 새 reset 및 goal conditioning, 라벨 생성의 오버헤드는 별도로 측정한다. [현재 계산 예산][plan]
 
 | 단계 | 초기 예산 | 비고 |
 |---|---|---|
@@ -468,34 +466,22 @@ Fix6 기준 3,000 epochs = 196.608M transitions / 약 8.3 GPU hours. 같은 환�
 
 추가 검색 필수: `RecoveryChaining`, `Kintsugi-VLA`, `goal-conditioned recovery policy`, `recoverability estimation`, `learning initiation sets`, `skill chaining`, `humanoid object interaction failure recovery`. 특히 목표별 성공 확률을 이용해 복구 기술을 선택하고 원래 과제로 복귀하는 기존 연구가 있는지 확인한다. 직접적인 선행연구가 발견되면 비교 baseline에 포함하거나 연구 기여를 contact-rich whole-body motion imitation의 구체적 문제로 좁힌다. 이름이나 최초성은 문헌 확인 전에 확정하지 않는다.
 
-## 17. 즉시 실행할 체크리스트
+## 17. 진행 상황과 실행 항목
 
-- [ ] 현재 저장소 commit SHA 및 Fix6 3,000 epoch checkpoint 확보/해시 기록.
-- [ ] `place_book` 시연 마지막 프레임 확인 및 functional success 정의 확정.
-- [ ] 기존 protocol v1 정상/교란 결과 재현.
-- [ ] frame 85 및 실제 post-grasp anchor에서 nominal continuation 검사.
-- [ ] 첫 `off_path` 전후 상태를 기록하고 실제 물리적 실패와 phase mismatch 구분.
-- [ ] snapshot restore 및 history/phase 일치 검증.
-- [ ] 동일 실패 상태에서 continue/현재/이전/미래 anchor 비교 pilot.
-- [ ] G0/G1 통과 후에만 recovery PPO 학습 시작.
-- [ ] recovery checkpoint를 고정하고 후보별 rollout 라벨 수집.
-- [ ] M0~M3 estimator 및 B3/B4 paired pilot 비교.
-- [ ] 평가 threshold, split, primary metric, compute budget 확정 후 독립 test 실행.
-
-**가장 먼저 해야 할 일:** estimator를 만드는 것이 아니라, Fix6의 정상 post-grasp 상태에서 최종 과제 수행이 가능한지, 그리고 동일한 실패 상태에서 복구 목표를 바꾸면 실제 성공 가능성이 달라지는지 확인하는 것이다. 이 두 결과가 연구의 출발 조건이다.
+v0.1의 초기 항목은 기준 재현, 실제 집기 상태 평가, 인계 및 재생 검증으로 이어졌다. 현재 체크리스트는 저장소의 TODO에서 관리한다. [실행 목록](../../../../TODO.md)
 
 ## 18. 확인한 저장소 자료
 
-- [README / repository](https://github.com/chaseungjoon/3dv-project)
+- [저장소 README](../../../../README.md)
 - [BASELINE.md][baseline]
 - [PLAN.md][plan]
 - [Fix6 iteration.json][iteration]
-- [Fix6 env.yaml](https://github.com/chaseungjoon/3dv-project/blob/main/repos/skillmimic-v2/environment_iteration/iterations/fix-6/env.yaml)
+- [Fix6 env.yaml](../../environment_iteration/iterations/fix-6/env.yaml)
 - [기존 protocol.json][protocol]
 
-공개 `main` 문서를 기준으로 작성했으며 commit SHA는 확인되지 않았다. 실제 구현 시작 시 SHA를 고정하고 모든 경로, 데이터, 체크포인트 및 평가 정의를 다시 확인한다. 본 문서는 연구 계획이며 학습 결과나 독창성 검증 보고서가 아니다.
+실행 시 코드 SHA, 데이터와 체크포인트 해시, 평가 정의를 manifest에 기록한다. 실험 결과와 독창성 검토 상태는 실제 실행 기록과 선행연구 대조로 확인한다.
 
-[baseline]: https://github.com/chaseungjoon/3dv-project/blob/main/BASELINE.md
-[plan]: https://github.com/chaseungjoon/3dv-project/blob/main/PLAN.md
-[iteration]: https://github.com/chaseungjoon/3dv-project/blob/main/repos/skillmimic-v2/environment_iteration/iterations/fix-6/iteration.json
-[protocol]: https://github.com/chaseungjoon/3dv-project/blob/main/repos/skillmimic-v2/environment_iteration/protocol.json
+[baseline]: ../../../../BASELINE.md
+[plan]: ../../../../PLAN.md
+[iteration]: ../../environment_iteration/iterations/fix-6/iteration.json
+[protocol]: ../../environment_iteration/protocol.json

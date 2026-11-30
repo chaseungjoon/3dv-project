@@ -14,6 +14,11 @@ sys.path.insert(0, str(REPO / "environment_iteration/src"))
 import iterlib as L
 
 
+# The original launcher treated a Git commit as part of the immutable run settings.
+# Its only compatibility change was the resume check below.
+LEGACY_RUNNER_SHA = "5bbfb16eb76aff60767e6753b979299f8cd46b715b3e56f54520ac5ce3fe84ef"
+
+
 def job_plan(smoke):
     if smoke:
         train_capture, test_capture, anchored, full = [7301], [7401], [7501, 7502], [7601]
@@ -61,12 +66,35 @@ def create_manifest(args):
     )
 
 
+def check_resume(saved, current):
+    settings = lambda manifest: {key: value for key, value in manifest.items() if key not in ("git_commit", "inputs")}
+    if settings(saved) != settings(current):
+        raise RuntimeError("Run settings changed. Use the original options or choose a new --out folder.")
+
+    saved_inputs = dict(saved["inputs"])
+    runner = L.rel(str(HERE / "run.py"))
+    if saved_inputs.get(runner) == LEGACY_RUNNER_SHA and runner in current["inputs"]:
+        saved_inputs[runner] = current["inputs"][runner]
+    changed = [name for name in sorted(saved_inputs.keys() | current["inputs"].keys())
+               if saved_inputs.get(name) != current["inputs"].get(name)]
+    if changed:
+        raise RuntimeError("Run input fingerprints changed: " + ", ".join(changed))
+
+    if saved["git_commit"] != current["git_commit"]:
+        diff = subprocess.check_output(
+            ["git", "diff", "--name-only", "--no-renames", "--relative", "-z",
+             saved["git_commit"], current["git_commit"], "--", "."], cwd=REPO, text=True)
+        unpinned_changes = sorted(name for name in diff.split("\0")
+                                  if name and name not in saved_inputs and not name.lower().endswith(".md"))
+        if unpinned_changes:
+            raise RuntimeError("Tracked files outside the run fingerprints changed: " + ", ".join(unpinned_changes))
+
+
 def execute(out, definition):
     out.mkdir(parents=True, exist_ok=True)
     path = out / "manifest.json"
     if path.is_file():
-        if json.loads(path.read_text()) != definition:
-            raise RuntimeError("Run settings or source inputs changed. Choose a new --out folder.")
+        check_resume(json.loads(path.read_text()), definition)
     elif any(out.iterdir()):
         raise RuntimeError("Choose an empty output folder or reuse a folder with a matching manifest.")
     else:
@@ -122,6 +150,10 @@ def main():
         return 0
     definition = create_manifest(args)
     if args.dry_run:
+        existing = out / "manifest.json"
+        if args.out is not None and existing.is_file():
+            check_resume(json.loads(existing.read_text()), definition)
+            print(f"[terminal-ab] Resume settings verified for {out}", file=sys.stderr)
         print(json.dumps(definition, indent=2))
         return 0
     if args.cpu_check:
