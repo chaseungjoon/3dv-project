@@ -86,6 +86,7 @@ bash environment_iteration/scripts/eval.sh
 | 마지막 구간 보상 A/B | `./scripts/run_terminal_ab.sh` | 약 40~50분 예상 |
 | 병렬 슬롯에서 정책 인계 | `./scripts/run_terminal_handoff.sh` | 약 4~6분 |
 | 동일 슬롯에서 정책 인계 재생 | `./scripts/run_terminal_handoff_replay.sh` | 약 11분 |
+| 불안정 구간 인계 시점 비교 | `./scripts/run_recovery_timing.sh` | 약 12~15분 예상 |
 
 가장 최근 결과를 재현하려면 아래 명령을 실행한다. 같은 시작 상태에서 **원본 Fix6**, **같은 Fix6로 인계**, **마지막 구간 정책으로 인계**를 비교한다.
 
@@ -93,7 +94,7 @@ bash environment_iteration/scripts/eval.sh
 ./scripts/run_terminal_handoff_replay.sh
 ```
 
-두 인계 실험은 완료된 마지막 구간 A/B의 체크포인트를 사용한다. 새 A/B를 실행했다면 시작할 때 표시된 결과 폴더를 인계 스크립트의 `--training-run /path/to/run`으로 지정한다. 파일 설치 및 체크포인트 준비는 위 실행 준비 절을 따른다. [A/B 실행 안내](repos/skillmimic-v2/experiments/terminal_ab/README.md) · [인계 실행 안내](repos/skillmimic-v2/experiments/terminal_handoff/README.md) · [동일 슬롯 실행 안내](repos/skillmimic-v2/experiments/terminal_handoff_replay/README.md)
+인계 실험은 완료된 마지막 구간 A/B의 체크포인트를 사용한다. 새 A/B를 실행했다면 시작할 때 표시된 결과 폴더를 인계 스크립트의 `--training-run /path/to/run`으로 지정한다. 파일 설치 및 체크포인트 준비는 위 실행 준비 절을 따른다. [A/B 실행 안내](repos/skillmimic-v2/experiments/terminal_ab/README.md) · [인계 실행 안내](repos/skillmimic-v2/experiments/terminal_handoff/README.md) · [동일 슬롯 실행 안내](repos/skillmimic-v2/experiments/terminal_handoff_replay/README.md) · [인계 시점 비교 안내](repos/skillmimic-v2/experiments/recovery_timing/README.md)
 
 - 인계 실험은 Ctrl+C 후 **같은 명령으로 재개**한다. 완료된 기록을 재사용하고 중단된 시드 또는 정책·시드만 다시 실행한다. 인계를 새로 평가하려면 `--out`으로 새 폴더를 지정한다.
 - 복구 MVP와 A/B는 처음 생성된 결과 폴더를 같은 옵션의 `--out`으로 지정해 재개한다. A/B는 중단된 학습의 마지막 저장 체크포인트부터 이어 간다.
