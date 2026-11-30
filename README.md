@@ -79,13 +79,13 @@ bash environment_iteration/scripts/eval.sh
 
 ## 지금 할 일
 
-먼저 같은 상태를 재현할 수 있는지, Fix6에서 다시 Fix6로 넘기는 절차만으로 결과가 달라지는지 확인한다. 전이 실험은 기존 중간 교란의 완료 결과와 그때 사용한 Fix6·B 체크포인트를 읽는다. 저장소 루트에서 CPU로 입력과 배치 구성을 확인할 수 있다.
+먼저 기존 중간 교란의 48개 시작 상태에서 재생과 Sham을 검증한다. 실험은 기존 중간 교란의 완료 결과와 그때 사용한 Fix6·B 체크포인트를 읽는다. 저장소 루트에서 실행한다.
 
 ```bash
-./scripts/run_recovery_transfer.sh --dry-run
+./scripts/run_recovery_switching_smoke.sh
 ```
 
-기본 입력으로 본 평가 64개 배치가 구성되는 것을 확인했다. GPU에서 기본 동작을 먼저 살펴보려면 `./scripts/run_recovery_transfer.sh --smoke`를 실행한다. 이 옵션은 한 시드의 72개 시작 상태를 평가한다. 새 계획에서 요구한 기존 중간 교란의 32~64개 검증과 Fix6 반복·Sham 비교는 별도로 준비한다. [단계 0 검증 절차](PLAN.md#단계-0-소규모-실행으로-평가-절차-검증)
+완료되면 터미널에 `smoke_report.md` 경로가 표시된다. 중단 후 같은 명령으로 재개한다. CPU에서 배치 계획만 확인하려면 `--dry-run`을 붙인다. [단계 0 실행과 결과 안내](repos/skillmimic-v2/experiments/recovery_switching/README.md)
 
 검증을 통과하면 새 교란의 본 평가를 실행한다. RTX 5070 기준 기존 예상은 26~32분이다.
 
