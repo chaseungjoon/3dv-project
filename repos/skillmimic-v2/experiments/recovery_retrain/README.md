@@ -11,7 +11,7 @@
 | real | 기존 233개 + 교란된 Fix6 closed loop에서 모은 실제 D0 전환 상태 233개 |
 
 - 잡음 표준편차는 차원별 √max(실제 전환 분산 − 기존 분산, 0)입니다.
-- 학습 시드는 51001, 51002이고, 시작 checkpoint는 Fix6 epoch 3000입니다. PPO 설정은 terminal A/B manifest에서 그대로 복사합니다.
+- 학습 시드는 51001–51004이고, 시작 checkpoint는 Fix6 epoch 3000입니다. PPO 설정은 terminal A/B manifest에서 그대로 복사합니다. 처음 판정은 51001·51002로 했습니다. 대조군 변동(49.1% / 29.9%)을 확인하려고 그 뒤에 51003·51004를 더했고, 지표와 판정 규칙은 그대로 뒀습니다. 보고서에는 두 판정이 모두 실리고, 변경 전 manifest는 `manifest.json.pre_extension`에 있습니다.
 
 ## 평가
 
@@ -37,7 +37,7 @@ scripts/run_recovery_retrain.sh                  # main. 30분 전에 멈춥니�
 scripts/run_recovery_retrain.sh --report-only    # 보고서만 다시 생성
 ```
 
-main은 같은 명령을 다시 실행하면 끝난 job은 건너뛰고 이어서 진행합니다. 전체는 약 2.8시간입니다(학습 6회 × 약 15분, D0 평가 192회 × 약 20초). `--budget-minutes 0`을 주면 시간 제한 없이 끝까지 실행합니다.
+main은 같은 명령을 다시 실행하면 끝난 job은 건너뛰고 이어서 진행합니다. 전체는 약 5.5시간입니다(학습 12회 × 약 16분, D0 평가 336회 × 약 20초). `--budget-minutes 0`을 주면 시간 제한 없이 끝까지 실행합니다.
 
 수집 단계는 실제 전환 상태가 233개 이상 모일 때까지 시드 74001부터 차례로 사용합니다. 고정 입력(config, bank, sim, terminal A/B core·task·worker)이 바뀌면 실행이 멈춥니다. 이때는 원래 파일로 되돌리거나 새 `--out`을 쓰세요.
 

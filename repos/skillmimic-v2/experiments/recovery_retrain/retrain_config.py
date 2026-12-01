@@ -18,7 +18,9 @@ TERMINAL_WORKER = HERE.parent / "terminal_ab/worker.py"
 
 ARMS = ("control", "noise", "real")
 ARM_NAMES = {"control": "대조", "noise": "속도 잡음", "real": "실제 전환", "F": "Fix6 유지", "B0": "기존 B"}
-TRAIN_SEEDS = (51001, 51002)
+TRAIN_SEEDS = (51001, 51002, 51003, 51004)
+# The first two seeds carry the original verdict; 51003 and 51004 were added after it.
+PREREG_TRAIN_SEEDS = (51001, 51002)
 CAPTURE_SEEDS = tuple(range(74001, 74041))
 EVAL_SEEDS = tuple(range(75001, 75025))
 SMOKE_CAPTURE, SMOKE_EVAL = (74900,), (75900,)
@@ -137,6 +139,12 @@ def build_plan(smoke):
                   "strict post-grasp success; its median final book angle was 38 deg vs 29.5 deg for B0, at the "
                   "30 deg limit. Changed after F, B0 and control_s51001 results only, before any noise or real "
                   "result.",
+        extension="2026-12-01: training seeds 51003 and 51004 added to every arm after the 2-seed verdict "
+                  "(real - control +11.1%p; per seed +1.0 and +21.1%p; control varied 49.1% vs 29.9%). "
+                  "The 2-seed verdict stays as reported. The 4-seed result uses the same metric, guard and "
+                  "decision rule over all four seeds; a bootstrap over training and evaluation seeds is "
+                  "reported as a secondary interval.",
+        preregistered_train_seeds=[seed for seed in PREREG_TRAIN_SEEDS if seed in train_seeds],
         capture_seeds=list(capture), eval_seeds=list(evaluation), train_seeds=list(train_seeds),
         post_seeds=list(POST_SEEDS[:1] if smoke else POST_SEEDS), starts_per_seed=groups,
         bootstrap_draws=BOOTSTRAP_DRAWS, bootstrap_seed=BOOTSTRAP_SEED)

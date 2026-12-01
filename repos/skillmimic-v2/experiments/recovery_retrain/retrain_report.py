@@ -62,8 +62,9 @@ def seed_rate(d0, policy, seed, key="position_reached"):
     return None if rows is None else float(np.mean([row[key] for row in rows]))
 
 
-def comparison(d0, plan, a, b, key="position_reached"):
-    seeds, train = plan["protocol"]["eval_seeds"], plan["protocol"]["train_seeds"]
+def comparison(d0, plan, a, b, key="position_reached", train=None):
+    seeds = plan["protocol"]["eval_seeds"]
+    train = plan["protocol"]["train_seeds"] if train is None else train
     per_train = {}
     matrix = []
     for t in train:
@@ -77,7 +78,14 @@ def comparison(d0, plan, a, b, key="position_reached"):
     rng = np.random.default_rng(C.BOOTSTRAP_SEED)
     draws = by_seed[rng.integers(0, len(by_seed), size=(C.BOOTSTRAP_DRAWS, len(by_seed)))].mean(axis=1)
     low, high = np.percentile(draws, [2.5, 97.5])
-    return dict(delta=float(by_seed.mean()), low=float(low), high=float(high), per_train=per_train)
+    # Secondary interval: resample training seeds and evaluation seeds together.
+    matrix = np.array(matrix)
+    rows = rng.integers(0, len(matrix), size=(C.BOOTSTRAP_DRAWS, len(matrix)))
+    cols = rng.integers(0, len(seeds), size=(C.BOOTSTRAP_DRAWS, len(seeds)))
+    both = np.array([matrix[r][:, c].mean() for r, c in zip(rows, cols)])
+    both_low, both_high = np.percentile(both, [2.5, 97.5])
+    return dict(delta=float(by_seed.mean()), low=float(low), high=float(high), per_train=per_train,
+                both_low=float(both_low), both_high=float(both_high))
 
 
 def policy_summary(d0, plan, policy):
@@ -99,19 +107,18 @@ def label(policy):
     return C.ARM_NAMES[policy]
 
 
-def decide(plan, primary, post, complete):
-    if not complete:
+def decide(plan, primary, post, complete, train):
+    if not complete or primary is None:
         return "미완료: 판정하지 않습니다."
     if plan["profile"] != "main":
         return "스모크: 파이프라인 점검용이며 효과를 판정하지 않습니다."
-    train = plan["protocol"]["train_seeds"]
     drops = [post[f"control_s{t}"]["position_reached"] - post[f"real_s{t}"]["position_reached"] for t in train]
     guard = float(np.mean(drops)) <= C.POST_GUARD
     if primary["low"] > 0 and all(v > 0 for v in primary["per_train"].values()) and guard:
         return "효과 있음: 실제 전환 상태 학습이 즉시 전환 체계의 위치 도달을 높였습니다."
     if not guard:
         return "효과 근거 없음: 집기 후 위치 도달 손실이 허용 범위(5%p)를 넘었습니다."
-    return "효과 근거 없음: 사전에 정한 기준(95% 구간 > 0, 두 학습 시드 모두 양수)을 만족하지 않았습니다."
+    return "효과 근거 없음: 사전에 정한 기준(95% 구간 > 0, 모든 학습 시드 양수)을 만족하지 않았습니다."
 
 
 def write_report(out, plan):
@@ -150,24 +157,38 @@ def write_report(out, plan):
         lines += ["아직 만들지 않았습니다.", ""]
 
     def comparison_table(results):
-        rows = ["| 비교 | 차이(학습 시드 평균) | 95% 구간(평가 시드) | 학습 시드별 |", "|---|---|---|---|"]
+        rows = ["| 비교 | 차이(학습 시드 평균) | 95% 구간(평가 시드) | 95% 구간(학습·평가 시드) | 학습 시드별 |",
+                "|---|---|---|---|---|"]
         for (a, b), result in results.items():
             name = f"{C.ARM_NAMES[a]} − {C.ARM_NAMES[b]}"
             if result is None:
-                rows.append(f"| {name} | 미완료 | | |")
+                rows.append(f"| {name} | 미완료 | | | |")
             else:
                 seeds = ", ".join(f"{t}: {pp(v)}" for t, v in result["per_train"].items())
-                rows.append(f"| {name} | {pp(result['delta'])} | {pp(result['low'])} ~ {pp(result['high'])} | {seeds} |")
+                rows.append(f"| {name} | {pp(result['delta'])} | {pp(result['low'])} ~ {pp(result['high'])} | "
+                            f"{pp(result['both_low'])} ~ {pp(result['both_high'])} | {seeds} |")
         return rows
 
+    all_train = proto["train_seeds"]
+    prereg = proto.get("preregistered_train_seeds", all_train)
     results = {pair: comparison(d0, plan, *pair) for pair in COMPARISONS}
     strict = {pair: comparison(d0, plan, *pair, key="terminal_success") for pair in COMPARISONS}
+    first = {pair: comparison(d0, plan, *pair, train=prereg) for pair in COMPARISONS}
     lines += ["## 주 비교: 즉시 전환 체계 위치 도달", "",
               "위치 도달은 책을 든 채(손목 0.30 m 이내, 책 높이 책상 + 0.05 m 이상) 목표 지점 0.10 m 안에 한 번이라도 "
-              "들어간 경우입니다. 책 각도는 보지 않습니다. 쓰러지거나 책이 0.15 m 아래로 떨어진 뒤는 세지 않습니다.", ""]
+              "들어간 경우입니다. 책 각도는 보지 않습니다. 쓰러지거나 책이 0.15 m 아래로 떨어진 뒤는 세지 않습니다. "
+              "판정은 평가 시드 구간으로 합니다. 학습·평가 시드를 함께 다시 뽑은 구간은 학습 변동을 보여 주는 보조 구간입니다.", ""]
+    if prereg != all_train:
+        lines += [f"### 학습 시드 {len(all_train)}개 ({', '.join(map(str, all_train))})", ""]
     lines += comparison_table(results)
     primary = results[COMPARISONS[0]]
-    lines += ["", f"**판정**: {decide(plan, primary, post, complete and primary is not None)}", ""]
+    lines += ["", f"**판정**: {decide(plan, primary, post, complete, all_train)}", ""]
+    if prereg != all_train:
+        lines += [f"### 처음 판정: 학습 시드 {len(prereg)}개 ({', '.join(map(str, prereg))})", ""]
+        lines += comparison_table(first)
+        lines += ["", f"**판정**: {decide(plan, first[COMPARISONS[0]], post, True, prereg)}", "",
+                  f"학습 시드 {', '.join(map(str, all_train[len(prereg):]))}는 이 판정 뒤에 대조군 변동을 확인하려고 "
+                  "더했습니다. 지표·보호 지표·판정 규칙은 그대로입니다.", ""]
     lines += ["### 보조: 최종 성공(10스텝 유지, 0.10 m·30° 이내)", ""] + comparison_table(strict) + [""]
     lines += ["### 주 지표 변경 기록", "",
               "처음 정한 주 지표는 최종 성공이었습니다. 기존 B와 같은 bank·시드·보상·코드로 다시 학습한 대조군(51001)의 "
@@ -205,7 +226,8 @@ def write_report(out, plan):
     lines += ["## 한계", "",
               "- 속도 잡음 상태의 첫 관측과 관측 이력은 잡음 이전 값입니다. 둘째 스텝부터는 실제 물리 상태를 관측합니다.",
               "- 대조군 bank는 233개, 다른 두 군은 466개입니다. 상태 수 차이는 속도 잡음군과의 비교로 함께 봅니다.",
-              "- 학습 시드는 군마다 2개라 학습 변동은 학습 시드별 부호로만 확인합니다.",
+              f"- 학습 시드는 군마다 {len(all_train)}개입니다. 학습·평가 시드를 함께 다시 뽑은 구간도 학습 시드가 적어 "
+              "거친 추정입니다.",
               "- 위치 도달은 목표 근처에 한 번 들어가면 성공으로 셉니다. 놓기·정렬·정지는 보조 지표(최종 성공)로만 봅니다.", ""]
     lines += ["## 고정한 설정", "", "```json", json.dumps(dict(protocol=proto, budget=plan["budget"]), indent=2,
                                                        ensure_ascii=False), "```", ""]
@@ -222,6 +244,7 @@ def write_report(out, plan):
                     writer.writeheader()
                 writer.writerow(flat)
     summary = dict(complete=complete, primary_metric="position_reached",
+                   preregistered_comparisons={f"{a}-{b}": r for (a, b), r in first.items()},
                    comparisons={f"{a}-{b}": r for (a, b), r in results.items()},
                    strict_comparisons={f"{a}-{b}": r for (a, b), r in strict.items()}, post=post)
     C.atomic_json(out / "summary.json", summary)
