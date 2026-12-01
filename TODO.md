@@ -1,6 +1,6 @@
 # 책 운반 복구 실험 체크리스트
 
-**단계 3의 실패 분석과 재검사를 완료했다.** 두 방식 모두 실패한 372회 중 291회는 양쪽 모두 책이 바닥에 닿아 끝났다. 기존에 5스텝 대기만 성공했던 8개 상태를 다시 평가한 24쌍에서는 즉시 B만 3회, 대기만 2회 성공했다. 다음 검토 대상은 책을 놓치기 전에 쓸 수 있는 복구 동작이다. [실패 분석과 재검사 보고서](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_followup_v1/REPORT.md)
+**목표 자세에 도달하지 못한 718개 실행을 분석했다.** 바닥 접촉 590회 중 465회는 책을 든 채 운반 기준에 닿기 전에 발생했다. 책 보유 기준이 처음 깨진 시점은 신호 후 중앙값 4스텝이었다. 다음은 책을 놓치기 전에 감지하고 개입할 시간 여유가 있는지 확인하는 일이다. [운반 실패 위치 보고서](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_recovery_pilot_v1/main/carry_failure_analysis/REPORT.md)
 
 ## 단계 2 · 지연 실험 개발 평가
 
@@ -44,3 +44,12 @@
 - [ ] 상태에 따라 유리한 시점이 달라지면, 신호 시점에 한 번 결정하는 거리·속도 규칙부터 비교한다. 필요하면 로지스틱 회귀와 작은 신경망을 검증한다.
 - [ ] 모델·비교군·표본 수·판정 기준을 고정한다. 미사용 시드의 정상 및 교란 조건에서 학습형 선택기와 즉시 B의 **전체 과제 성공률**을 비교하고, 낙상·책 바닥 접촉·추론 시간도 보고한다.
 - [ ] 별도 시연과 독립 학습 정책에서 반복해 적용 범위를 확인한다. 모든 전환 후보가 자주 실패한다면 B의 한계와 별도 복구 동작을 후속 과제로 검토한다.
+
+## 후속 · 중간 세기 교란에서 5스텝 복구
+
+- [x] `./scripts/run_recovery_switching_delay.sh --recovery-pilot`로 즉시 B, Fix6로 5스텝 대기 후 B, 기존 복구 정책으로 5스텝 진행 후 B를 비교했다. 이전 평가의 24개 시드와 즉시 B·대기 결과를 재사용했다. 신호가 일치한 416회에서 복구 정책이 정확히 5스텝 적용됐고 추가 상태 불일치는 없었다. [실행 조건과 결과](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_recovery_pilot_v1/main/REPORT.md)
+- [x] 복구 후 B와 즉시 B를 비교했을 때 신호 후 30스텝 내 바닥 접촉 차이는 +1.0%p(95% 신뢰구간 −0.7~+2.6%p), 최종 성공 차이는 +1.7%p(−0.2~+3.7%p)였다. 즉시 B를 다음 비교 기준으로 유지한다.
+- [x] `./scripts/run_recovery_switching_delay.sh --recovery-analysis`로 복구 후 B만 성공한 12회와 즉시 B만 성공한 5회의 궤적을 공통 신호에 맞춰 비교했다. 5스텝 시점에 두 집단 모두 손목·책 거리 차이의 중앙값은 소수점 한 자리에서 0.0 cm였다. 실패한 방식의 종료 유형은 목표 자세 유지 실패 9회, 바닥 접촉 5회, 기타 3회였다. [회차별 사건과 궤적 그림](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_recovery_pilot_v1/main/trace_analysis/REPORT.md)
+- [x] `./scripts/run_recovery_switching_delay.sh --goal-hold-analysis`로 가장 긴 유지 직후 깨진 조건을 확인했다. 먼저 살핀 9회는 위치 6회, 방향 2회, 둘 다 1회였다. 기존 17회 밖에서는 방향 12회, 위치 10회, 둘 다 1회, 시간 한도 1회였다. [실행별 수치와 집계](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_recovery_pilot_v1/main/goal_hold_analysis/REPORT.md)
+- [x] `./scripts/run_recovery_switching_delay.sh --carry-failure-analysis`로 목표 자세에 도달하지 못한 718개 실패 실행을 분석했다. 책 보유 기준을 신호 이후 다시 충족하지 못한 실행 205회, 책을 든 상태에서 운반 기준에 못 미친 실행 278회였다. 바닥 접촉 590회 중 465회는 운반 기준에 닿기 전에 발생했다. [실행별 이동 거리와 사건 위치](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_recovery_pilot_v1/main/carry_failure_analysis/REPORT.md)
+- [ ] 책 보유 상실 직전의 손목·책 거리와 책의 하강 속도를 확인한다. 기존 신호에서 이미 책 보유 기준이 깨진 경우와 아직 책을 든 경우를 함께 보고, 짧은 개입이 가능한 시점을 정한다.

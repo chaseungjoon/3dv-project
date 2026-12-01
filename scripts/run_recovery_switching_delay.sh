@@ -8,6 +8,19 @@ entry="$SMV2_REPO/experiments/recovery_switching/delay_run.py"
 case "${1:-}" in
   --confirm) shift; entry="$SMV2_REPO/experiments/recovery_switching/confirm_run.py" ;;
   --followup) shift; entry="$SMV2_REPO/experiments/recovery_switching/followup_run.py" ;;
+  --recovery-pilot) shift; entry="$SMV2_REPO/experiments/recovery_switching/recovery_pilot_run.py" ;;
+  --recovery-analysis)
+    shift
+    export CUDA_VISIBLE_DEVICES=""
+    exec "$PY" "$SMV2_REPO/experiments/recovery_switching/recovery_trace_analysis.py" "$@" ;;
+  --goal-hold-analysis)
+    shift
+    export CUDA_VISIBLE_DEVICES=""
+    exec "$PY" "$SMV2_REPO/experiments/recovery_switching/goal_hold_analysis.py" "$@" ;;
+  --carry-failure-analysis)
+    shift
+    export CUDA_VISIBLE_DEVICES=""
+    exec "$PY" "$SMV2_REPO/experiments/recovery_switching/carry_failure_analysis.py" "$@" ;;
 esac
 
 for option in "$@"; do
