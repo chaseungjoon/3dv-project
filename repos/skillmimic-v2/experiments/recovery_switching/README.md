@@ -92,3 +92,35 @@ Ctrl+C 후 같은 명령을 실행하면 완료 배치와 영상을 재사용한
 완료된 중간 교란 원평가, 전이 평가, 지연 개발·확증 평가, 선택 사례 반복, 거리 경보 분석·재생의 회차 기록과 궤적을 읽는다. 시뮬레이터를 다시 실행하지 않고 교란별 성공과 책 상태, 대기 전후의 종료 유형, 경보로 확보한 시간별 성패, 행동 난수 반복에서 바뀐 성패를 집계한다.
 
 기본 출력은 `stage3_timing_diagnosis_v1/`의 `REPORT.md`, `summary.json`, `manifest.json`이다. 중단 후 같은 명령으로 저장된 평가를 재사용한다. 다른 출력 위치가 필요하면 `--out`을 지정한다.
+
+## B 교체 인터페이스 점검
+
+```bash
+./scripts/run_recovery_interface_check.sh --dry-run   # CPU: 계획과 환경 설정 hash 확인
+./scripts/run_recovery_interface_check.sh --smoke     # 별도 seed 1개로 전체 경로 확인 (약 2분)
+./scripts/run_recovery_interface_check.sh             # 본 실행 22개 job (약 10분)
+```
+
+두 부분으로 나뉜다. A는 B의 held-out 집기 후 bank(176개 상태 × seed 4개)를 원래 평가 경로와 전환 런타임 경로로 다시 평가한다. B는 교란 없는 정상 Fix6 운반을 closed loop로 돌리고, 6개 고정 단계(S40·70·95·115·140·165)와 B bank 규칙의 capture 시점에서 Fix6 유지(F), Fix6 사본(Sham), B로 바꾼다. 관측 이력 FIFO, 위상, 정규화기, 행동 clamp, 정책 호출 수와 적용 step 수, 교체 순간의 입력 z값과 행동 점프를 함께 기록한다.
+
+- 같은 seed로 Fix6를 다시 돌리면 접촉력 관측이 run마다 달라 궤적이 갈라진다. 그래서 세 arm 모두 closed loop로 실행하고 주 비교는 B−Sham으로 둔다. F와의 상태 일치는 기존 matching limit으로 진단만 한다.
+- 결과는 `repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage4_interface_v1/{smoke,main}/`의 `REPORT.md`, `episodes.csv`, `bank_rows.csv`, job별 `*.json`·`*.npz`·`*.log`에 저장한다.
+- 중단되면 같은 명령으로 재개한다. 완료된 job은 영수증과 궤적 hash를 확인한 뒤 재사용한다. `interface_*.py`를 고치면 저장된 manifest와 달라져 실행을 거부하므로 새 `--out`을 쓴다. 저장된 결과로 보고서만 다시 만들 때는 `--report-only`를 쓴다.
+- GPU 하나에서 한 번에 한 job만 실행한다. Isaac Gym 환경은 `repos/skillmimic-v2/.venv`를 쓴다.
+
+## T_loss 조기 전환 파일럿
+
+```bash
+./scripts/run_recovery_loss_lead_pilot.sh --dry-run   # CPU: 표본 선택과 전환 시점 분포 확인
+./scripts/run_recovery_loss_lead_pilot.sh --smoke     # 선택 밖 seed 1개, 상태 4개, F·D0·L2·L15 (약 2분)
+./scripts/run_recovery_loss_lead_pilot.sh             # 본 실행 64개 job (약 25분)
+./scripts/run_recovery_loss_lead_pilot.sh --report-only
+```
+
+확증 평가(`stage2_confirm_v1/main`)의 원본 Fix6 기록만 보고 표본을 정한다. `default_rng(72601)` 순서로 seed를 더해 원본 실패 상태가 60개 이상이 될 때까지 고른다. 대상은 교란 창 안에서 보유 상실(`T_loss`, `grip_warning_analysis`와 같은 정의)이 있었고, 최종 실패했으며, 모든 전환 시점 직전에 책을 들고 살아 있던 상태다. 저장된 경보 분석의 `loss`와 다시 계산한 값이 모두 같아야 진행한다.
+
+각 상태에서 기록된 Fix6 행동과 원본 힘(같은 시작·8스텝·크기·책 몸체·환경 좌표 xy)을 그대로 재생한다. 그리고 `T_loss − 2, 5, 10, 15`(L2~L15)스텝, 또는 기존 신호 시점(D0)에 B로 바꾼다. F는 300스텝 전체를 기록 입력으로 재생한다. B 조건마다 전환 후 행동 난수를 3번 바꾼다. 같은 반복 번호의 조건들은 같은 난수를 쓴다.
+
+- 점검: F 재생 궤적의 비트 단위 일치, 전환 전 적용 행동과 기록 행동의 일치, 전환 후 적용 행동과 B 출력의 일치, 전환 전 궤적의 일치, 힘 적용 스텝과 값, 전환 순간 관측 그룹과 이력 버퍼가 F 재생과 얼마나 다른지(원값과 B 정규화 z).
+- 결과는 `repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage4_loss_lead_v1/{smoke,main}/`의 `REPORT.md`, `episodes.csv`, job별 `*.json`·`*.npz`·`*.log`, `seed_*_F_snapshot.npz`에 저장한다.
+- 중단되면 같은 명령으로 재개한다. B 조건 job은 같은 seed의 F 영수증이 있어야 돈다. manifest는 `loss_lead_config.py`·`loss_lead_sim.py`만 hash로 고정하므로 보고서와 실행기를 고쳐도 재개와 `--report-only`가 된다. 두 파일을 고치면 새 `--out`을 쓴다.
