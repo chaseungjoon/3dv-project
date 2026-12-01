@@ -1,6 +1,6 @@
 # 책 운반 복구 실험 체크리스트
 
-**손목·책 거리 경보로 B 전환을 앞당겨도 최종 성공은 늘지 않았다.** 1,728개 시작 상태에서 경보가 전환을 바꾼 199회는 두 방식 모두 최종 성공이 0회였다. 바닥 접촉은 기존 187회에서 경보 추가 189회였다. 즉시 B를 고정한 비교의 기준으로 유지하고, 다음에는 불안정한 집기 후 상태에서 책을 지킬 수 있는 새 B를 검토한다. [조기 전환 재생 결과](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_grip_warning_replay_v1/main/REPORT.md)
+**고정 B의 전환 결과 네 가지를 저장된 궤적으로 비교했다.** 대기군의 전환 전 종료와 전환 후 실패를 구분했고, 거리 경보가 전환을 바꾼 199회 중 168회는 책을 놓치기 시작하기 0~1스텝 전에 전환했다. 즉시 B를 기준으로 유지한다. 전환 시점과 현재 B의 한계를 더 구분하려면 같은 B를 더 일찍 쓰는 재생을 먼저 검토한다. [네 가지 비교 진단](REPORT.md)
 
 ## 단계 2 · 지연 실험 개발 평가
 
@@ -54,4 +54,9 @@
 - [x] `./scripts/run_recovery_switching_delay.sh --carry-failure-analysis`로 목표 자세에 도달하지 못한 718개 실패 실행을 분석했다. 책 보유 기준을 신호 이후 다시 충족하지 못한 실행 205회, 책을 든 상태에서 운반 기준에 못 미친 실행 278회였다. 바닥 접촉 590회 중 465회는 운반 기준에 닿기 전에 발생했다. [실행별 이동 거리와 사건 위치](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_recovery_pilot_v1/main/carry_failure_analysis/REPORT.md)
 - [x] `./scripts/run_recovery_switching_delay.sh --grip-warning-analysis`로 Fix6의 저장 궤적을 분석했다. 개발 시드 16개에서 손목·책 거리 20 cm 이상에서 직전 2스텝 동안 1.5 cm 이상 벌어지는 후보를 골랐다. 시험한 하강 속도 후보는 개발 오경보율 10% 기준을 통과하지 못했다. 별도 24개 시드에서 기존 신호 417회 중 50회는 신호 직전 이미 보유 기준을 벗어났다. [경보별 감지 시간과 오경보](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_grip_warning_v1/REPORT.md)
 - [x] `./scripts/run_recovery_switching_delay.sh --grip-warning-replay`로 24개 시드의 1,728개 시작 상태를 다시 평가했다. 경보가 적용된 199회 모두 전환 전 상태가 일치했다. 90회는 중앙값 1스텝 일찍 전환했고, 109회는 기존에 없던 전환을 추가했다. 두 집단 모두 두 방식의 최종 성공이 0회였고 바닥 접촉은 각각 1회씩 늘었다. [회차별 결과와 재생 검사](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_grip_warning_replay_v1/main/REPORT.md)
-- [ ] 현재 B와 비교할 새 B의 학습 상태와 보상 후보를 정한다. 책을 든 채 흔들리는 집기 후 상태를 포함하고, 즉시 전환을 고정한 평가에서 바닥 접촉·낙상·최종 성공을 함께 본다.
+
+## 후속 · 고정 B의 전환 결과 비교
+
+- [x] `./scripts/run_recovery_switching_delay.sh --timing-diagnosis`로 교란에 따른 효과 차이, 대기 중과 전환 후의 실패, 경보 전환까지의 여유, 행동 난수를 바꾼 반복 결과를 함께 확인했다. [비교 보고서](REPORT.md)
+- [ ] 전환 시점의 영향을 더 확인할 경우, 같은 B와 같은 시작 상태에서 거리 경보보다 더 이른 전환을 재생한다. 원본 Fix6 기록의 보유 상실 시점을 기준으로 전환 시점을 지정하고, 바닥 접촉과 최종 성공을 비교한다. 실제로 쓸 경보 규칙을 고르는 평가는 별도다.
+- [ ] 이후 현재 B와 비교할 새 B의 학습 상태와 보상 후보를 정한다. 책을 든 채 흔들리는 집기 후 상태를 포함하고, 즉시 전환을 고정한 평가에서 바닥 접촉·낙상·최종 성공을 함께 본다.

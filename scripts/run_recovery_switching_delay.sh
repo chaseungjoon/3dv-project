@@ -26,6 +26,10 @@ case "${1:-}" in
     shift
     export CUDA_VISIBLE_DEVICES=""
     exec "$PY" "$SMV2_REPO/experiments/recovery_switching/grip_warning_analysis.py" "$@" ;;
+  --timing-diagnosis)
+    shift
+    export CUDA_VISIBLE_DEVICES=""
+    exec "$PY" "$SMV2_REPO/experiments/recovery_switching/timing_diagnosis.py" "$@" ;;
 esac
 
 for option in "$@"; do
