@@ -1,6 +1,6 @@
 # 책 운반 복구 실험 체크리스트
 
-**목표 자세에 도달하지 못한 718개 실행을 분석했다.** 바닥 접촉 590회 중 465회는 책을 든 채 운반 기준에 닿기 전에 발생했다. 책 보유 기준이 처음 깨진 시점은 신호 후 중앙값 4스텝이었다. 다음은 책을 놓치기 전에 감지하고 개입할 시간 여유가 있는지 확인하는 일이다. [운반 실패 위치 보고서](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_recovery_pilot_v1/main/carry_failure_analysis/REPORT.md)
+**손목·책 거리 경보로 B 전환을 앞당겨도 최종 성공은 늘지 않았다.** 1,728개 시작 상태에서 경보가 전환을 바꾼 199회는 두 방식 모두 최종 성공이 0회였다. 바닥 접촉은 기존 187회에서 경보 추가 189회였다. 즉시 B를 고정한 비교의 기준으로 유지하고, 다음에는 불안정한 집기 후 상태에서 책을 지킬 수 있는 새 B를 검토한다. [조기 전환 재생 결과](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_grip_warning_replay_v1/main/REPORT.md)
 
 ## 단계 2 · 지연 실험 개발 평가
 
@@ -52,4 +52,6 @@
 - [x] `./scripts/run_recovery_switching_delay.sh --recovery-analysis`로 복구 후 B만 성공한 12회와 즉시 B만 성공한 5회의 궤적을 공통 신호에 맞춰 비교했다. 5스텝 시점에 두 집단 모두 손목·책 거리 차이의 중앙값은 소수점 한 자리에서 0.0 cm였다. 실패한 방식의 종료 유형은 목표 자세 유지 실패 9회, 바닥 접촉 5회, 기타 3회였다. [회차별 사건과 궤적 그림](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_recovery_pilot_v1/main/trace_analysis/REPORT.md)
 - [x] `./scripts/run_recovery_switching_delay.sh --goal-hold-analysis`로 가장 긴 유지 직후 깨진 조건을 확인했다. 먼저 살핀 9회는 위치 6회, 방향 2회, 둘 다 1회였다. 기존 17회 밖에서는 방향 12회, 위치 10회, 둘 다 1회, 시간 한도 1회였다. [실행별 수치와 집계](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_recovery_pilot_v1/main/goal_hold_analysis/REPORT.md)
 - [x] `./scripts/run_recovery_switching_delay.sh --carry-failure-analysis`로 목표 자세에 도달하지 못한 718개 실패 실행을 분석했다. 책 보유 기준을 신호 이후 다시 충족하지 못한 실행 205회, 책을 든 상태에서 운반 기준에 못 미친 실행 278회였다. 바닥 접촉 590회 중 465회는 운반 기준에 닿기 전에 발생했다. [실행별 이동 거리와 사건 위치](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_recovery_pilot_v1/main/carry_failure_analysis/REPORT.md)
-- [ ] 책 보유 상실 직전의 손목·책 거리와 책의 하강 속도를 확인한다. 기존 신호에서 이미 책 보유 기준이 깨진 경우와 아직 책을 든 경우를 함께 보고, 짧은 개입이 가능한 시점을 정한다.
+- [x] `./scripts/run_recovery_switching_delay.sh --grip-warning-analysis`로 Fix6의 저장 궤적을 분석했다. 개발 시드 16개에서 손목·책 거리 20 cm 이상에서 직전 2스텝 동안 1.5 cm 이상 벌어지는 후보를 골랐다. 시험한 하강 속도 후보는 개발 오경보율 10% 기준을 통과하지 못했다. 별도 24개 시드에서 기존 신호 417회 중 50회는 신호 직전 이미 보유 기준을 벗어났다. [경보별 감지 시간과 오경보](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_grip_warning_v1/REPORT.md)
+- [x] `./scripts/run_recovery_switching_delay.sh --grip-warning-replay`로 24개 시드의 1,728개 시작 상태를 다시 평가했다. 경보가 적용된 199회 모두 전환 전 상태가 일치했다. 90회는 중앙값 1스텝 일찍 전환했고, 109회는 기존에 없던 전환을 추가했다. 두 집단 모두 두 방식의 최종 성공이 0회였고 바닥 접촉은 각각 1회씩 늘었다. [회차별 결과와 재생 검사](repos/skillmimic-v2/experiments/runs/fix6_recovery_switching/stage3_grip_warning_replay_v1/main/REPORT.md)
+- [ ] 현재 B와 비교할 새 B의 학습 상태와 보상 후보를 정한다. 책을 든 채 흔들리는 집기 후 상태를 포함하고, 즉시 전환을 고정한 평가에서 바닥 접촉·낙상·최종 성공을 함께 본다.

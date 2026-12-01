@@ -9,6 +9,7 @@ case "${1:-}" in
   --confirm) shift; entry="$SMV2_REPO/experiments/recovery_switching/confirm_run.py" ;;
   --followup) shift; entry="$SMV2_REPO/experiments/recovery_switching/followup_run.py" ;;
   --recovery-pilot) shift; entry="$SMV2_REPO/experiments/recovery_switching/recovery_pilot_run.py" ;;
+  --grip-warning-replay) shift; entry="$SMV2_REPO/experiments/recovery_switching/warning_replay_run.py" ;;
   --recovery-analysis)
     shift
     export CUDA_VISIBLE_DEVICES=""
@@ -21,6 +22,10 @@ case "${1:-}" in
     shift
     export CUDA_VISIBLE_DEVICES=""
     exec "$PY" "$SMV2_REPO/experiments/recovery_switching/carry_failure_analysis.py" "$@" ;;
+  --grip-warning-analysis)
+    shift
+    export CUDA_VISIBLE_DEVICES=""
+    exec "$PY" "$SMV2_REPO/experiments/recovery_switching/grip_warning_analysis.py" "$@" ;;
 esac
 
 for option in "$@"; do
