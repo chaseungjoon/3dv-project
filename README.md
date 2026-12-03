@@ -1,16 +1,16 @@
-# T09 휴머노이드 책 운반 정책 전환 실험
+# T09 휴머노이드 책 운반 종단 배치 실험
 
-Isaac Gym의 ParaHome `place_book`에서 책을 운반하는 휴머노이드를 연구한다. SkillMimic-V2의 기본 정책 Fix6로 책을 집고 운반을 시작한다. 운반이 흔들릴 때 마지막 위치와 방향을 맞추는 정책 B로 **언제 바꿔야** 과제를 더 자주 마치는지 확인한다. 최종 성공은 책을 든 채 목표 위치 10 cm, 방향 30° 이내를 10스텝 연속 유지하는 것이다.
+Isaac Gym의 ParaHome `place_book`에서 책을 운반하는 휴머노이드를 연구한다. SkillMimic-V2의 기본 정책 Fix6로 책을 집고 운반을 시작하고, 운반이 흔들리면 마지막 위치와 방향을 맞추는 정책 B로 넘긴다. 최종 성공은 책을 든 채 목표 위치 10 cm, 방향 30° 이내를 10스텝 연속 유지하는 것이다.
 
-중간 세기 교란에서 불안정 신호가 발생한 137회 중 **즉시 B는 17회**, **안정 후 B는 8회** 성공했다. 전체 576회에서는 각각 **25.0%와 21.9%**였다. 새 계획은 평가 절차를 소규모로 검증하고, 다른 교란 시점·방향에서 결과를 반복한 뒤, 같은 상태에서 Fix6로 0·3·5·10·20스텝 더 진행했을 때의 차이를 측정한다. 상태에 따라 기다리는 편이 유리한 경우가 확인되면 간단한 선택기를 시험한다. [실험 결과와 원자료](PLAN.md#완료한-실험)
+전환 시점 연구에서는 중간 세기 교란에서 즉시 B가 안정 후 B보다 자주 성공했지만(전체 576회 중 25.0% 대 21.9%), 전환을 더 당기거나 실제 전환 상태로 B를 다시 학습해도 확실한 개선은 없었다. 대신 같은 설정으로 다시 학습한 B의 최종 성공이 학습 seed에 따라 0.1~29.1%로 갈렸다. 단계별로 나눠 보니 이 차이는 목표 위치에 도달한 뒤의 방향 맞추기와 10스텝 유지에서 났다. 학습 보상의 유지 점수에서 평가 기준에 없는 '느린 책' 조건 하나를 빼자, 최종 성공이 학습 seed 6개 모두에서 올랐다(14.0% → 36.9%, seed sd 11.3%p → 4.2%p). [진행 기록](PROGRESS.md#17-23단계--종단-상태-시작점과-보상-한-항) [연구 계획](PLAN.md) · [완료 실험](PLAN.md#완료한-실험)
 
 ## 문서
 
 | 문서 | 내용 |
 | --- | --- |
-| [NEWPLAN.md](NEWPLAN.md) | 후속 실험 원안과 전체 설계 |
+| [NEW_PLAN.md](NEW_PLAN.md) | 종단 배치 연구의 원안과 전체 설계 |
 | [PROPOSAL.md](PROPOSAL.md) | 연구 질문, 확인한 결과와 남은 가설 |
-| [PLAN.md](PLAN.md) | 완료 실험 기록과 단계별 평가·판정 기준 |
+| [PLAN.md](PLAN.md) | 가설, 완료 실험 기록, 단계별 평가·판정 기준 |
 | [TODO.md](TODO.md) | 완료 항목과 다음 실행 목록 |
 | [BASELINE.md](BASELINE.md) | 원본 Fix6 설정, 기준 성능과 원자료 |
 | [이전 복구 프로토콜](repos/skillmimic-v2/experiments/recoverability/PROTOCOL.md) | 별도 복구 동작과 목표 선택을 다시 검토할 때 참고할 설계 |
@@ -79,21 +79,13 @@ bash environment_iteration/scripts/eval.sh
 
 ## 지금 할 일
 
-먼저 기존 중간 교란의 48개 시작 상태에서 재생과 Sham을 검증한다. 실험은 기존 중간 교란의 완료 결과와 그때 사용한 Fix6·B 체크포인트를 읽는다. 저장소 루트에서 실행한다.
+NEW_PLAN 1~3단계를 마쳤다. 다음은 새 보상의 효과를 시작 상태와 분리하고, 행동과 전체 과제에서 확인하는 4단계 후보이며 검토 승인 뒤 시작한다. [4단계 후보](PLAN.md#4단계-후보-검토-승인-필요) · [체크리스트](TODO.md)
+
+2·3단계(종단 시작 상태 A/B와 보상 한 항, 18회 학습 + 평가)는 아래 명령으로 다시 실행한다(RTX 5070 약 7시간). 중단 후 같은 명령으로 재개하고, `--report-only`는 CPU에서 보고서만 다시 만든다. [실행과 재개 방법](repos/skillmimic-v2/experiments/terminal_start/README.md)
 
 ```bash
-./scripts/run_recovery_switching_smoke.sh
+./scripts/run_terminal_start.sh
 ```
-
-완료되면 터미널에 `smoke_report.md` 경로가 표시된다. 중단 후 같은 명령으로 재개한다. CPU에서 배치 계획만 확인하려면 `--dry-run`을 붙인다. [단계 0 실행과 결과 안내](repos/skillmimic-v2/experiments/recovery_switching/README.md)
-
-검증을 통과하면 새 교란의 본 평가를 실행한다. RTX 5070 기준 기존 예상은 26~32분이다.
-
-```bash
-./scripts/run_recovery_transfer.sh
-```
-
-실행 시 출력 폴더가 표시된다. `REPORT.md`, `summary.json`, `episodes.csv`에서 결과를 볼 수 있다. Ctrl+C로 중단한 뒤 같은 명령으로 재개하면 완료 배치를 재사용한다. 별도 실행은 `--out`으로 지정한다. 전환 지연 비교와 상태 기반 선택기는 계획 단계다. [전이 실험 실행·재개와 출력 경로](repos/skillmimic-v2/experiments/recovery_transfer/README.md)
 
 ## 완료 실험 재현
 
@@ -110,6 +102,9 @@ bash environment_iteration/scripts/eval.sh
 | 짧은 복구 정책 적용 후 B로 인계 | `./scripts/run_recovery_short_handoff.sh` | [실행 안내](repos/skillmimic-v2/experiments/recovery_short_handoff/README.md) |
 | 책과 손목 거리 신호 비교 | `./scripts/run_recovery_separation.sh` | [실행 안내](repos/skillmimic-v2/experiments/recovery_separation/README.md) |
 | 중간 세기 교란에서 즉시 B 평가 | `./scripts/run_recovery_moderate.sh` | [실행 안내](repos/skillmimic-v2/experiments/recovery_moderate/README.md) |
+| B 학습 시작 상태 재학습 비교 | `./scripts/run_recovery_retrain.sh` | [실행 안내](repos/skillmimic-v2/experiments/recovery_retrain/README.md) |
+| 1단계 종단 배치 실패 분해 | `./scripts/run_terminal_diagnosis.sh` | 약 1.8시간, [실행 안내](repos/skillmimic-v2/experiments/terminal_diagnosis/README.md) |
+| 2·3단계 종단 시작 상태·보상 한 항 | `./scripts/run_terminal_start.sh` | 약 7시간, [실행 안내](repos/skillmimic-v2/experiments/terminal_start/README.md) |
 
 인계 실험은 완료된 마지막 구간 A/B의 체크포인트를 사용한다. `--training-run`을 받는 인계 스크립트에서는 새 A/B 결과 폴더를 그 옵션에 전달한다. [A/B 실행 안내](repos/skillmimic-v2/experiments/terminal_ab/README.md) · [인계 실행 안내](repos/skillmimic-v2/experiments/terminal_handoff/README.md) · [동일 슬롯 실행 안내](repos/skillmimic-v2/experiments/terminal_handoff_replay/README.md) · [인계 시점 비교 안내](repos/skillmimic-v2/experiments/recovery_timing/README.md)
 
