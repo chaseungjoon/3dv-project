@@ -2,7 +2,7 @@
 
 Isaac Gym의 ParaHome `place_book`에서 책을 운반하는 휴머노이드를 연구한다. SkillMimic-V2의 기본 정책 Fix6로 책을 집고 운반을 시작하고, 운반이 흔들리면 마지막 위치와 방향을 맞추는 정책 B로 넘긴다. 최종 성공은 책을 든 채 목표 위치 10 cm, 방향 30° 이내를 10스텝 연속 유지하는 것이다.
 
-전환 시점 연구에서는 중간 세기 교란에서 즉시 B가 안정 후 B보다 자주 성공했지만(전체 576회 중 25.0% 대 21.9%), 전환을 더 당기거나 실제 전환 상태로 B를 다시 학습해도 확실한 개선은 없었다. 대신 같은 설정으로 다시 학습한 B의 최종 성공이 학습 seed에 따라 0.1~29.1%로 갈렸다. 단계별로 나눠 보니 이 차이는 목표 위치에 도달한 뒤의 방향 맞추기와 10스텝 유지에서 났다. 학습 보상의 유지 점수에서 평가 기준에 없는 '느린 책' 조건 하나를 빼자, 최종 성공이 학습 seed 6개 모두에서 올랐다(14.0% → 36.9%, seed sd 11.3%p → 4.2%p). [진행 기록](PROGRESS.md#17-23단계--종단-상태-시작점과-보상-한-항) [연구 계획](PLAN.md) · [완료 실험](PLAN.md#완료한-실험)
+전환 시점 연구에서는 중간 세기 교란에서 즉시 B가 안정 후 B보다 자주 성공했지만(전체 576회 중 25.0% 대 21.9%), 전환을 더 당기거나 실제 전환 상태로 B를 다시 학습해도 확실한 개선은 없었다. 대신 같은 설정으로 다시 학습한 B의 최종 성공이 학습 seed에 따라 0.1~29.1%로 갈렸다. 단계별로 나눠 보니 이 차이는 목표 위치에 도달한 뒤의 방향 맞추기와 10스텝 유지에서 났다. 학습 보상의 유지 점수에서 평가 기준에 없는 '느린 책' 조건 하나를 빼자, 최종 성공이 학습 seed 6개 모두에서 올랐다(14.0% → 36.9%, seed sd 11.3%p → 4.2%p). 보상만 바꿔도 대부분의 효과가 났고, 새 B는 교란 없는 전체 과제에서도 기존 B·Fix6 단독보다 높았다(56.7% 대 40.4%·19.2%). [진행 기록](PROGRESS.md#18-4단계--보상-변경의-효과-범위) [연구 계획](PLAN.md) · [완료 실험](PLAN.md#완료한-실험)
 
 ## 문서
 
@@ -79,12 +79,12 @@ bash environment_iteration/scripts/eval.sh
 
 ## 지금 할 일
 
-NEW_PLAN 1~3단계를 마쳤다. 다음은 새 보상의 효과를 시작 상태와 분리하고, 행동과 전체 과제에서 확인하는 4단계 후보이며 검토 승인 뒤 시작한다. [4단계 후보](PLAN.md#4단계-후보-검토-승인-필요) · [체크리스트](TODO.md)
+NEW_PLAN 1~4단계를 마쳤다. 다음은 성공이 몰린 방향 30° 경계의 여유를 늘리고 적용 범위를 확인하는 5단계 후보이며 검토 승인 뒤 시작한다. [5단계 후보](PLAN.md#5단계-후보-검토-승인-필요) · [체크리스트](TODO.md)
 
-2·3단계(종단 시작 상태 A/B와 보상 한 항, 18회 학습 + 평가)는 아래 명령으로 다시 실행한다(RTX 5070 약 7시간). 중단 후 같은 명령으로 재개하고, `--report-only`는 CPU에서 보고서만 다시 만든다. [실행과 재개 방법](repos/skillmimic-v2/experiments/terminal_start/README.md)
+4단계(보상 단독 군 D 6회 학습 + 교란 없음·중간 세기 전체 과제 평가 + 영상)는 아래 명령으로 다시 실행한다(RTX 5070 약 4.5시간). 2·3단계 결과 폴더가 있어야 한다. 중단 후 같은 명령으로 재개하고, `--report-only`는 CPU에서 보고서만 다시 만든다. [실행과 재개 방법](repos/skillmimic-v2/experiments/reward_followup/README.md)
 
 ```bash
-./scripts/run_terminal_start.sh
+./scripts/run_reward_followup.sh
 ```
 
 ## 완료 실험 재현
@@ -105,6 +105,7 @@ NEW_PLAN 1~3단계를 마쳤다. 다음은 새 보상의 효과를 시작 상태
 | B 학습 시작 상태 재학습 비교 | `./scripts/run_recovery_retrain.sh` | [실행 안내](repos/skillmimic-v2/experiments/recovery_retrain/README.md) |
 | 1단계 종단 배치 실패 분해 | `./scripts/run_terminal_diagnosis.sh` | 약 1.8시간, [실행 안내](repos/skillmimic-v2/experiments/terminal_diagnosis/README.md) |
 | 2·3단계 종단 시작 상태·보상 한 항 | `./scripts/run_terminal_start.sh` | 약 7시간, [실행 안내](repos/skillmimic-v2/experiments/terminal_start/README.md) |
+| 4단계 보상 변경의 효과 범위 | `./scripts/run_reward_followup.sh` | 약 4.5시간, [실행 안내](repos/skillmimic-v2/experiments/reward_followup/README.md) |
 
 인계 실험은 완료된 마지막 구간 A/B의 체크포인트를 사용한다. `--training-run`을 받는 인계 스크립트에서는 새 A/B 결과 폴더를 그 옵션에 전달한다. [A/B 실행 안내](repos/skillmimic-v2/experiments/terminal_ab/README.md) · [인계 실행 안내](repos/skillmimic-v2/experiments/terminal_handoff/README.md) · [동일 슬롯 실행 안내](repos/skillmimic-v2/experiments/terminal_handoff_replay/README.md) · [인계 시점 비교 안내](repos/skillmimic-v2/experiments/recovery_timing/README.md)
 
