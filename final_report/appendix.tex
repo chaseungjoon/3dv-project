@@ -1,0 +1,177 @@
+% Appendix: at most 4 pages after the references.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.93\linewidth]{figs/key1_flow.pdf}
+  \caption{Research path. Each box lists what we tested and the main number. The italic line is the question that the result raised. Boxes 4--6 are the subject of this report.}
+  \label{fig:flow}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.78\linewidth]{figs/act2_slow_block.pdf}
+  \caption{(a) Share of goal steps (held, within 10\,cm and 30\textdegree) on which the slow-book gate withheld the hold reward, per policy; dotted lines mark 69\% and 77\%. (b) Pooled step counts; the two speed limits overlap.}
+  \label{fig:app_slow}
+\end{figure*}
+
+\section{Switch-timing studies}
+\label{app:switch}
+
+All studies in Table~\ref{tab:app_switch} use the fixed B0 and the original reward. Same-slot replay re-applies Fix6's recorded actions and forces in the same simulator slot so that the states before the switch match.
+
+\begin{table}[!htb]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{2.5pt}
+  \begin{tabular}{@{}p{2.6cm}p{2.3cm}p{2.6cm}@{}}
+    \toprule
+    Study & Question & Result \\
+    \midrule
+    Post-grasp A/B (176 states $\times$4) & Does the terminal bonus help? & Fix6 19.3\%, A 0.1\%, B0 34.7\%; B0 alone from frame 2: 0/96 \\
+    Same-slot replay, light push & B0 vs.\ sham switch & 34.9 vs.\ 19.8\%, +15.1 [+5.2, +24.5] \\
+    Strong push (141 late cases) & Switch at once? & 6 vs.\ 2 successes; falls 64 vs.\ 137 \\
+    Recovery PPO (768) & Separate recovery policy first & 116 vs.\ 116 successes \\
+    5/10-step recovery (141) & Short recovery, then B0 & 8 (D0) vs.\ 4 and 5 \\
+    Wrist--book distance signal (640) & Detect earlier & falls 252$\rightarrow$185, succ.\ 91$\rightarrow$85 \\
+    Moderate push (137 signals) & Immediate vs.\ stable B0 & 17 vs.\ 8, +6.6 [+2.9, +10.9]; all 576 starts: 25.0 vs.\ 21.9\% \\
+    New time/direction (102) & Does it transfer? & 3 vs.\ 0, +2.9 [0.0, +6.2] \\
+    Delay D0 vs.\ D5 (416 matched) & Wait 5 steps? & 36 vs.\ 31, +1.2 [$-$1.3, +3.8] \\
+    R5 (416) & 5-step recovery then B0 & 43 vs.\ 36, +1.7 [$-$0.2, +3.7] \\
+    Grip warning replay (1,728) & Act on the warning & 374$\rightarrow$369, $-$0.3 [$-$1.3, +0.6] \\
+    Before grip loss (79 states) & Switch 2--15 steps early & 0.0--1.3\% success, floor $\approx$90\% \\
+    Retrain on switch states (4 seeds) & Better bank for B? & reach +6.3 [$-$1.4, +16.3]; final 0.1--29.1\% \\
+    \bottomrule
+  \end{tabular}
+  \caption{Switch-timing and retraining studies (counts are successes; intervals in pp over evaluation seeds, last row over training and evaluation seeds).}
+  \label{tab:app_switch}
+\end{table}
+
+\section{Stage decomposition details}
+\label{app:h1}
+
+Table~\ref{tab:app_funnel} lists the stage rates of every decomposed policy, and Fig.~\ref{fig:app_slow} breaks down the goal steps that lost the hold reward.
+
+\begin{table}[!htb]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    Policy & Handoff & Position & $\Pr(D|P)$ & $\Pr(H|P,D)$ & Success \\
+    \midrule
+    Fix6 only (F) & 91.5 & 29.7 & 86.6 & 60.9 & 15.7 \\
+    B0 & 91.1 & 39.9 & 81.9 & 68.0 & 22.2 \\
+    Control 51001 / 51002 & 91.3 / 91.6 & 49.0 / 29.7 & 26.4 / 87.4 & 19.2 / 67.9 & 2.5 / 17.7 \\
+    Control 51003 / 51004 & 91.4 / 91.3 & 39.8 / 48.4 & 43.8 / 86.9 & 28.9 / 68.9 & 5.0 / 29.0 \\
+    Vel.\ noise 51001 / 51002 & 91.8 / 91.0 & 46.6 / 40.9 & 57.3 / 61.0 & 20.0 / 47.6 & 5.3 / 11.9 \\
+    Vel.\ noise 51003 / 51004 & 91.0 / 91.1 & 51.9 / 42.1 & 74.8 / 54.5 & 65.8 / 29.5 & 25.5 / 6.8 \\
+    Real switch 51001 / 51002 & 90.8 / 91.7 & 50.0 / 50.9 & 63.4 / 0.3 & 70.6 / 0.0 & 22.4 / 0.0 \\
+    Real switch 51003 / 51004 & 91.8 / 91.1 & 45.6 / 45.5 & 61.5 / 70.6 & 51.8 / 76.1 & 14.5 / 24.5 \\
+    \bottomrule
+  \end{tabular}}
+  \caption{Stage rates (\%) of the 13 decomposed policies and Fix6 alone, 1,728 pushed starts each (seeds 75001--75024). Position and success are over all starts; the two conditional rates use the previous stage as denominator. F is not part of the variance split.}
+  \label{tab:app_funnel}
+\end{table}
+
+The orientation limit is decisive for these policies. Loosening it from 30\textdegree{} to 35\textdegree{} after the fact raises control 51001 from 2.5\% to 18.2\%; tightening it to 20\textdegree{} drops every policy to 0.6\% or less. Real switch 51002 stays at 2.4\% even at 40\textdegree, a different failure in which the book is badly turned.
+
+\section{Main comparison per lineage}
+\label{app:lineage}
+
+\begin{table}[!htb]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{@{}lrrrrrrr@{}}
+    \toprule
+    Arm & 52001 & 52002 & 52003 & 52004 & 52005 & 52006 & Mean \\
+    \midrule
+    \multicolumn{8}{@{}l}{\emph{Pushed D0 evaluation (1,728 episodes per lineage)}} \\
+    A & 0.3 & 0.0 & 29.3 & 0.0 & 0.2 & 0.0 & 5.0 \\
+    A$'$ & 35.2 & 30.6 & 31.5 & 17.8 & 31.5 & 30.6 & 29.5 \\
+    B & 2.7 & 30.0 & 8.7 & 3.1 & 15.2 & 24.2 & 14.0 \\
+    C & 39.0 & 36.9 & 38.4 & 28.8 & 41.0 & 37.6 & 36.9 \\
+    \midrule
+    \multicolumn{8}{@{}l}{\emph{Held-out post-grasp states, no push (233 states $\times$ 4 seeds)}} \\
+    A & 0.0 & 0.0 & 17.2 & 0.0 & 0.0 & 0.0 & 2.9 \\
+    A$'$ & 41.9 & 4.1 & 26.0 & 0.9 & 10.7 & 32.5 & 19.3 \\
+    B & 0.0 & 8.4 & 0.1 & 0.4 & 2.4 & 5.8 & 2.9 \\
+    C & 49.3 & 44.5 & 46.0 & 16.5 & 54.8 & 46.2 & 42.9 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Final success (\%) per training lineage.}
+  \label{tab:app_lineage}
+\end{table}
+
+\FloatBarrier
+\section{Start-state selection (branching)}
+\label{app:branch}
+
+Each A$'$ lineage ran 1,152 new D0 episodes. We stored the state at the first entry into 10\,cm and at the first entry into 10\,cm and 30\textdegree{}, restored failure states (maximum error 3.8$\times$10$^{-6}$) and reran each $K=8$ times. Of 1,433 failure candidates, $m$ (successes out of 8) was 0 for 905, mixed for 501 and 8 for 27. The mean rerun success was 4--11\% for direction failures, 21--36\% for hold failures and 61--85\% at the entry states of successful episodes. Branching cost 1.28M environment steps over six lineages, 6.5\% of one lineage's training (3.28M). Every arm then trained A$'$ for 100 epochs on a 466-state bank in which only 117 states differ.
+
+\begin{figure*}[!htb]
+  \centering
+  \includegraphics[width=0.80\linewidth]{figs/branch_exp12.pdf}
+  \caption{Final success per selection rule. (a) Training push distribution (seeds 81001--81012). (b) Unseen pushes: frames 84/94/101, $\Delta v$ 7/11/14\,m/s, directions rotated by 22.5\textdegree{} (seeds 82001--82008). Bars: mean of six lineages; dots: lineages.}
+  \label{fig:app_branch}
+\end{figure*}
+
+\begin{table}[!htb]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Comparison & Exp.\ 1 (seen) & Exp.\ 2 (unseen) \\
+    \midrule
+    Branch $u$ + stage $-$ stage rate (main) & +0.7 [$-$1.4, +2.7] & +0.0 [$-$2.4, +2.1] \\
+    Same, stage rate given branching cost & +0.6 [$-$2.1, +3.2] & +0.3 [$-$2.5, +3.1] \\
+    Branch $u$ pooled $-$ branch $u$ + stage & $-$1.2 [$-$3.4, +1.1] & $-$0.8 [$-$3.1, +1.9] \\
+    Stage rate $-$ uniform failure & +0.9 [$-$1.3, +3.0] & +0.1 [$-$1.4, +1.8] \\
+    Uniform near-goal $-$ continue & +10.3 [$-$0.6, +21.8] & +9.3 [+0.8, +19.0] \\
+    Branch $u$ + stage $-$ continue & +11.4 [+1.6, +21.6] & +9.9 [+1.9, +18.7] \\
+    Continue $-$ A$'$ & $-$3.5 [$-$11.3, +3.6] & $-$3.6 [$-$10.1, +3.2] \\
+    \bottomrule
+  \end{tabular}
+  \caption{Pre-registered comparisons for the selection study (pp, two-stage bootstrap over six lineages).}
+  \label{tab:app_branch}
+\end{table}
+
+\FloatBarrier
+\section{Follow-up evaluation}
+\label{app:pr3}
+
+This evaluation lives on a branch that was not merged at commit \texttt{82cccaf} (pull request \#3), so we keep it separate from the main tables. It re-evaluated the arms on the same pushed protocol and on pushes of zero force, and trained a switch-bank, gate-free arm D with the six lineage seeds. D (24.6\%) is nominally the same condition as A$'$ (29.5\%) but comes from a different run, in which lineages 52002 and 52004 collapsed (6.1\%, 0.4\%); we have not found the cause and do not pool the two.
+
+\begin{table}[!htb]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    & F & B0 & A & B & C & D \\
+    \midrule
+    Final success, moderate push & 14.2 & 21.0 & 5.0 & 14.0 & 36.9 & 24.6 \\
+    Final success, no push & 19.2 & 40.4 & 8.5 & 22.1 & 56.7 & 40.4 \\
+    Book speed, first success window (m/s) & 0.250 & 0.166 & 0.194 & 0.170 & 0.172 & 0.175 \\
+    Orientation error in window (\textdegree) & 21.3 & 27.3 & 26.7 & 28.1 & 26.5 & 27.1 \\
+    \bottomrule
+  \end{tabular}}
+  \caption{Follow-up evaluation (\%, lineage means). C exceeds B0 by +15.9 [+12.2, +19.1] with pushes and +16.3 [+11.8, +20.6] without. The speed of C's successful windows matches B0's, so C does not succeed by moving the book faster.}
+  \label{tab:app_pr3}
+\end{table}
+
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=\linewidth]{figs/qualitative_fail.pdf}
+  \caption{Failure cases of C (lineage 52001, moderate push). Top: the book reaches 5\,cm of the goal at 60\textdegree{} and is never turned into the limit. Bottom: Fix6 never hands off, loses balance and drops the book.}
+  \label{fig:qualfail}
+\end{figure}
+
+\FloatBarrier
+\section{Reproduction}
+\label{app:repro}
+
+Commit \texttt{82cccaf} has one resumable script per study in \texttt{scripts/}: \texttt{run\_terminal\_diagnosis.sh} (Fig.~\ref{fig:h1}, 1.8\,h), \texttt{run\_terminal\_start.sh} (A, B, C; 7.1\,h) and \texttt{run\_terminal\_branch.sh} (A$'$ and the selection study; 13.5\,h). Figures are rebuilt by the scripts in \texttt{final\_report/tools/}. Checkpoints are not in the zip.

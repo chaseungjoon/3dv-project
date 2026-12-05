@@ -1,0 +1,288 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage[pagenumbers]{cvpr}  % camera-ready version with page numbers
+
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{placeins}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{caption}
+\captionsetup{font=small}
+
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+
+\def\confName{CVPR}
+\def\confYear{2027}
+
+\newcommand{\pp}{\,pp}
+\newcommand{\ci}[2]{\,[#1,\,#2]}
+\newcommand{\hname}[1]{\raisebox{-0.18em}{\includegraphics[height=1.05em]{figs/#1}}}
+
+\title{Diagnosing Terminal Placement Failures in Perturbed Humanoid Book Carrying}
+
+\author{
+Team 8 \quad $\cdot$ \quad Task T09: Wrist-Guided Humanoid Manipulation (baseline: SkillMimic-V2)\\[0.6em]
+\hname{name_kim}\ \ 20214984
+\qquad\qquad
+\hname{name_cha}\ \ 20223843\\[0.3em]
+{\normalsize Chung-Ang University, CSE 59358-01 3D Machine Intelligence, Fall 2026}
+}
+
+\begin{document}
+\maketitle
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{abstract}
+SkillMimic-V2 learns humanoid--object interaction from demonstrations, but on the ParaHome \texttt{place\_book} clip our reproduction never completed the task, even at the paper's training budget. We built a pick-and-carry policy (Fix6) and a second policy, B, that takes over after the grasp and finishes the placement. A trial succeeds when the held book stays within 10\,cm and 30\textdegree{} of the goal pose for 10 consecutive steps. Under mid-carry pushes, changing when the controller switches to B gave small or uncertain gains, while retraining B with the same reward moved its success between 0\% and 29\% depending only on the training seed. Splitting 20,511 handoffs into stages showed that reaching the goal position barely differed between policies; direction alignment and the 10-step hold accounted for 74\% and 27\% of the between-policy variance in log success. The hold reward in B also required a slow book ($\le$0.20\,m/s, $\le$1.2\,rad/s), a condition the success test does not have, and it withheld the reward on 69--77\% of steps that already met the success conditions. Removing only that condition raised final success from 5.0\% to 29.5\% on switch-state starts and from 14.0\% to 36.9\% with near-goal starts (+24.6 and +23.0\pp, 6/6 training seeds each) and cut the seed standard deviation from 11.3 to 4.2\pp. A start-state selector based on repeated rollouts from the same state, which we tested next, added nothing over a stage-rate baseline (+0.7\pp\ci{$-$1.4}{+2.7}). The hypothesis holds for one demonstration and one Fix6 checkpoint.
+\end{abstract}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Introduction}
+\label{sec:intro}
+
+Physics-based humanoids that imitate human--object interaction must keep their balance, hold the object, and finish the motion at the right place. SkillMimic-V2~\cite{yu2025skillmimicv2} trains such policies with PPO~\cite{schulman2017ppo} in Isaac Gym~\cite{makoviychuk2021isaacgym} from sparse and noisy demonstrations. We study one ParaHome~\cite{kim2025parahome} clip, \texttt{place\_book}: the humanoid lifts a book from a table with both hands, carries it about 1.6\,m sideways, and holds it at the final pose. The \emph{input} at each 1/30\,s control step is the humanoid's proprioceptive state, the book's pose and velocity, a 60-frame history embedding, and the reference frame of the demonstration. The \emph{output} is a 180-dimensional PD target for the joints.
+
+\paragraph{Observed failure.} With the public configuration trained to the paper's budget (15,260 epochs, $10^9$ samples), strict success was 0\% (Sec.~\ref{sec:setup}). We then iterated on the environment through eight versions. The policy trained in the sixth, Fix6, lifts the book in 96/96 clean trials but still fails at the end. When we restarted Fix6 from 153 failure states, it resumed carrying in 96.4\% of them, yet only 14.5\% ended in a valid placement. So we added a policy B that takes over after the grasp and is trained with an extra terminal reward. B beat Fix6 from post-grasp states (34.7\% vs.\ 19.3\%). Under pushes during the carry, however, a dozen ways of changing \emph{when} to switch to B (Sec.~\ref{sec:switch}) gave at most a few points, and retraining B with the same reward and data produced final success anywhere from 0.1\% to 29.1\% across training seeds.
+
+\paragraph{Question and hypotheses.} \emph{Why does B fail to finish the placement after it has brought the book near the goal, and does fixing that cause raise final success?} We tested three hypotheses, fixed in advance with their decision rules:
+\textbf{H1}: between-policy differences in final success come mainly from the stages after the goal position is reached (direction alignment and the 10-step hold), not from reaching it.
+\textbf{H2}: B rarely starts training near the goal, and adding near-goal start states helps.
+\textbf{H3}: one term of B's terminal reward does not reward the behavior the success test measures, and correcting that term helps.
+
+\paragraph{Findings.} H1 is supported (Sec.~\ref{sec:h1}). For H3 we found that the hold reward requires a slow book and the success test does not; removing that one condition is the largest confirmed change in this project (Sec.~\ref{sec:main}). H2 held only under the corrected reward, and a more elaborate start-state selector gave no extra gain (Sec.~\ref{sec:ablation}). Appendix Fig.~\ref{fig:flow} shows how each result led to the next question.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Interaction imitation.} SkillMimic~\cite{wang2025skillmimic} learns interaction skills from tracking rewards with an interaction-graph term for human--object contact, and SkillMimic-V2~\cite{yu2025skillmimicv2} adds state-transition fields, adaptive trajectory sampling (ATS) and history encoding to learn from sparse, noisy data. It is our baseline. ParaHome~\cite{kim2025parahome} provides the motion capture.
+
+\paragraph{Chaining and start-state curricula.} Skill chaining hands control between policies and must make one policy's end states acceptable starts for the next~\cite{lee2021skillchaining}. Reverse curricula start training near the goal and move outward~\cite{florensa2017reverse}. Empirical Reset Pose Curriculum resets at the sub-task where success drops~\cite{wong2026erpc}. Our stage-rate baseline in Sec.~\ref{sec:ablation} follows that idea. Selecting starts or goals whose success is neither 0 nor 1~\cite{florensa2018goalgan} motivates our branching score.
+
+\paragraph{Reward specification and seed variance.} A reward that differs from the intended objective is a known source of failure~\cite{skalse2022rewardhacking}. Our case is the reverse of reward hacking: the reward is stricter than the success test, so the policy is not paid for behavior that counts as success. RL results also vary strongly across seeds, so we treat training seeds as the unit of replication and report intervals over both training and evaluation seeds~\cite{agarwal2021precipice}.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Method}
+\label{sec:method}
+
+\subsection{Baseline: SkillMimic-V2 and Fix6}
+SkillMimic-V2 trains one policy with a multiplicative imitation reward (body tracking $\times$ object tracking $\times$ interaction graph), reference-state initialization with ATS, and a pretrained history encoder. Our Fix6 keeps this algorithm and changes the environment (Sec.~\ref{sec:setup} lists every change). It is trained once (seed 0, 3,000 epochs) and its epoch-3000 checkpoint is the starting point of every policy below.
+
+\subsection{Two-policy controller}
+During evaluation Fix6 lifts and carries the book. Policy B shares Fix6's architecture and is fine-tuned from the same checkpoint. At handoff the simulator state is kept and only the policy that chooses the actions changes. We use the immediate rule D0 throughout. It switches to B when the book is still within reach (38\,cm of a wrist, 6\,cm above the table, humanoid standing) but the stable-hold condition has failed for 3 consecutive steps after a push, or when the book is stably held again, whichever comes first.
+
+\subsection{Terminal reward of B}
+B is trained with the Fix6 imitation reward plus $0.6\,r_\text{term}$. The bonus is active from demonstration frame 105 while the book is held (wrist within 30\,cm, book 5\,cm above the table, pelvis above 0.5\,m):
+\begin{equation}
+r_\text{term} = 0.55\,e^{-(d/0.3)^2} + 0.20\,e^{-(d/0.3)^2} e^{-(\theta/55^\circ)^2} + 0.25\,\tfrac{s}{10},
+\label{eq:term}
+\end{equation}
+where $d$ is the book's distance to the goal position in metres, $\theta$ its orientation error (taking the closer of the two symmetric goal poses), and $s\in\{0,\dots,10\}$ a streak counter. The streak grows by one on every step that satisfies the \emph{hold condition} and resets to 0 otherwise.
+
+\paragraph{The change.} Table~\ref{tab:gate} compares the hold condition with the success test. The original hold condition also requires a \emph{slow book}: linear speed $\le$0.20\,m/s and angular speed $\le$1.2\,rad/s. Our method deletes these two inequalities and nothing else. Weights, activation rules and all training settings stay the same. We call the result the \emph{gate-free} reward.
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    Condition per step & Success test & Orig.\ hold & Gate-free \\
+    \midrule
+    Book held & \checkmark & \checkmark & \checkmark \\
+    Position error $\le$ 10\,cm & \checkmark & \checkmark & \checkmark \\
+    Orientation error $\le$ 30\textdegree & \checkmark & \checkmark & \checkmark \\
+    10 consecutive steps & \checkmark & \checkmark\,($s$) & \checkmark\,($s$) \\
+    Book speed $\le$ 0.20\,m/s & -- & \checkmark & -- \\
+    Book ang.\ speed $\le$ 1.2\,rad/s & -- & \checkmark & -- \\
+    \bottomrule
+  \end{tabular}
+  \caption{Success test vs.\ the streak condition of the hold term. The only change we make is removing the two speed limits.}
+  \label{tab:gate}
+\end{table}
+
+\subsection{Stage decomposition}
+\label{sec:decomp}
+For each policy we split the D0 episodes into stages: handoff $\rightarrow$ book held $\rightarrow$ position within 10\,cm ($P$) $\rightarrow$ position and orientation within 30\textdegree{} together ($D$) $\rightarrow$ 10-step hold ($H$, success). Final success factors as
+$\log S = \log P + \log \Pr(D\,|\,P) + \log \Pr(H\,|\,P,D)$.
+Across policies, the share of each term $x$ is $\mathrm{Cov}(x,\log S)/\mathrm{Var}(\log S)$; the shares sum to 100\%. H1 is supported if the two post-position terms sum to more than 50\% and the position term is below 50\% (rule fixed before the analysis).
+
+\subsection{Near-goal start states}
+B is trained from a bank of saved simulator states. The original bank holds 233 post-grasp states. The \emph{switch bank} adds 233 real D0 handoff states from pushed Fix6 rollouts. The \emph{terminal bank} keeps the 233 post-grasp states, takes 116 handoff states, and adds 117 near-goal states sampled from 13 earlier policies on new seeds: one state per episode with the book held, within 30\,cm of the goal, and not yet successful (median 15\,cm, 35\textdegree, 0.23\,m/s). Both banks have 466 states, and every state is restored with error $\le$4$\times$10$^{-6}$, including the observation history.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Experimental Setup}
+\label{sec:setup}
+
+\paragraph{Data subset.} One ParaHome clip, \texttt{place\_book} (150 frames), with SkillMimic-V2's box-hand humanoid. No other clip or object was used.
+
+\paragraph{Metrics.} The main metric is \emph{final success}: book held, within 10\,cm and 30\textdegree{} of the goal, for 10 consecutive steps, within 300 steps from demonstration frame 2, counted over \emph{all} starts. We also report position reach, $\Pr(D|P)$, success given position, pick-up rate, book--floor contact and falls. The \emph{strict} success of the reproduction stage (book within 10\,cm of the reference path over the whole clip, no fall) is a different and much harder metric, and we never compare the two.
+
+\paragraph{Evaluation protocol.} Fix6 runs from frame 2 and receives an 8-step horizontal force on the book at frame 87, 92 or 97, scaled to a nominal $\Delta v$ of 8, 10 or 12\,m/s for a free book, in 8 directions. These 72 starts are run for each evaluation seed. The main comparison uses 24 new evaluation seeds (79001--79024), so each policy gets 1,728 episodes.
+
+\paragraph{Controls.} All arms of a comparison share the Fix6 checkpoint, bank size (466), PPO settings (200 epochs, 1,024 environments, 112-step episodes, minibatch 16,384, bonus weight 0.6), the last checkpoint (no selection), the six training seeds 52001--52006, and the evaluation seeds. Within a comparison only the bank or only the reward differs.
+
+\paragraph{Statistics.} Closed-loop evaluation is not bit-reproducible on the GPU (trajectories diverge after about 7 steps), so we resample both training lineages (paired across arms) and evaluation seeds in a two-stage bootstrap with 10,000 draws, and report 95\% intervals. A comparison counts as an effect only if the interval excludes 0, at least 4 of 6 lineages improve, pick-up drops by at most 2\pp\ and position reach by at most 5\pp. These rules were written into each run's manifest before training.
+
+\paragraph{Compute.} One RTX 5070 (12\,GB), Isaac Gym Preview 4, Python 3.8, PyTorch 2.4.1 built for CUDA 12.8 / sm\_120. Table~\ref{tab:cost} lists times and peak memory. Baseline and method arms of B have identical cost because only a reward condition changes.
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Stage & GPU time & Peak VRAM \\
+    \midrule
+    Public config., paper budget (15,260 ep.) & 40.8\,h & -- \\
+    Fix6 training (3,000 ep., 197M samples) & 8.3\,h & 10.1\,GB \\
+    B, original reward (A, B), per lineage & 15.0\,min & 7.0\,GB \\
+    B, gate-free reward (A$'$, C), per lineage & 14.9\,min & 7.0\,GB \\
+    Stage decomposition (13 policies, 312 jobs) & 1.8\,h & -- \\
+    H2/H3 run (18 trainings, 488 other jobs) & 7.1\,h & -- \\
+    A$'$ + selection study (1,305 jobs) & 13.5\,h & -- \\
+    \bottomrule
+  \end{tabular}}
+  \caption{Cost on one RTX 5070. B is trained for 200 epochs (6.55M transitions) with 1,024 environments. Peak VRAM is the whole-GPU reading of \texttt{nvidia-smi}: from the Fix6 training log, and for B from a 3-epoch rerun of a C training job; A and B jobs differ only in one reward condition. Fix6 uses 2,048 environments.}
+  \label{tab:cost}
+\end{table}
+
+\paragraph{Changes from the original setting.} This is a \emph{reduced experiment}, not a reproduction of the paper's numbers. (i) The course task T09 originally used WristMimic; we switched the baseline to SkillMimic-V2 at the proposal stage because WristMimic reached 0\% on our GPU. (ii) Fix6 changes the public environment: box colliders for the table, a book of about 1\,kg, observation fixes, ATS actually enabled, 20\% of resets from post-grasp states the policy itself reached, and the direct book-position reward weight raised from 1 to 30. (iii) Fix6 is trained for 3,000 epochs, about 20\% of the paper's budget. (iv) Policy B, the terminal reward, the push protocol and the success test are ours. Code is at commit \texttt{82cccaf}; the Fix6 checkpoint is \texttt{fix-6\_s0\_00003000.pth}.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.95\linewidth]{figs/key2_bottleneck.pdf}
+  \caption{Stage decomposition of 20,511 handoffs from 13 policies. (a) First failed stage; gray: before the position stage, dark gray: after it. (b) Conditional stage rates per policy; filled square: B0. (c) Share of between-policy variance in log final success, with 95\% bootstrap intervals over evaluation seeds.}
+  \label{fig:h1}
+\end{figure*}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Results}
+\label{sec:results}
+
+\subsection{Starting point: switch timing gave small gains}
+\label{sec:switch}
+Table~\ref{tab:switch} condenses our switch-timing studies, which used one fixed B (B0, trained from the 233 post-grasp states with the original reward). Switching to B helped after light pushes (+15.1\pp\ over a sham switch). After moderate pushes, switching immediately instead of waiting for a stable grasp helped only where Fix6 never regained a stable grasp (+6.6\pp). Waiting, short recovery policies, an early grip warning and switching 2--15 steps before grip loss did not change final success. In the matched delay study, 291 of the 372 starts that failed under both rules ended with the book on the floor, a median of 13 steps (0.43\,s) after the instability signal. When we retrained B with the original reward on three kinds of start banks, final success within a single bank ranged from 0.1\% to 29.1\% across four training seeds. That spread, larger than any timing effect, moved our question from \emph{when} to switch to \emph{what B fails to learn}.
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}llr@{}}
+    \toprule
+    Study ($n$) & Comparison & $\Delta$ success [95\% CI] \\
+    \midrule
+    Light push, replay (192) & stable B $-$ sham & +15.1 [+5.2, +24.5] \\
+    Moderate push (137) & immediate $-$ stable B & +6.6 [+2.9, +10.9] \\
+    New push time/dir.\ (102) & immediate $-$ stable B & +2.9 [0.0, +6.2] \\
+    Delay, matched (416) & D0 $-$ wait 5 steps & +1.2 [$-$1.3, +3.8] \\
+    Recovery policy (416) & 5 steps, then B $-$ D0 & +1.7 [$-$0.2, +3.7] \\
+    Grip warning (1,728) & earlier switch $-$ D0 & $-$0.3 [$-$1.3, +0.6] \\
+    Before grip loss (79) & switch 2--15 steps early & 0.0--1.3\% succ. \\
+    \bottomrule
+  \end{tabular}}
+  \caption{Switch-timing studies with a fixed B0 (differences in pp; intervals over evaluation seeds). Details are in Appendix~\ref{app:switch}.}
+  \label{tab:switch}
+\end{table}
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\linewidth]{figs/key3_2x2_col.pdf}
+  \caption{Final success per arm. Bars: mean of six training lineages; lines join the same lineage under the original and the gate-free reward. Under the original reward the outcome depends on the seed; with the gate removed every lineage lands between 17.8\% and 41.0\%.}
+  \label{fig:2x2}
+\end{figure}
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\linewidth]{figs/qualitative.pdf}
+  \caption{Same push slot (slot 3, moderate push), close-up view. Labels give distance and orientation error to the goal, rounded from the video header. Top: C (lineage 52001). Bottom: B0.}
+  \label{fig:qual}
+\end{figure}
+
+\begin{table*}[t]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{@{}lllrrrrrrr@{}}
+    \toprule
+    Arm & Start bank & Hold reward & Final success & Seed s.d. & Range & Pos.\ reach & $\Pr(D|P)$ & Succ.\,$|$\,pos. & Floor / fall \\
+    \midrule
+    A & switch & original & 5.0 & 11.9 & 0.0--29.3 & 46.4 & 14.1 & 10.1 & 38.3 / 3.9 \\
+    A$'$ & switch & gate-free & 29.5 & 6.0 & 17.8--35.2 & 50.3 & 75.5 & 59.3 & 44.1 / 4.0 \\
+    B & terminal & original & 14.0 & 11.3 & 2.7--30.0 & 47.0 & 59.6 & 29.1 & 36.0 / 3.7 \\
+    C & terminal & gate-free & \textbf{36.9} & \textbf{4.2} & 28.8--41.0 & 48.7 & 90.3 & 75.7 & 35.3 / 3.6 \\
+    \midrule
+    \multicolumn{3}{@{}l}{Reference: B0 (233 post-grasp states, original reward)} & 21.0 & -- & -- & 38.4 & 83.0 & 54.7 & 43.3 / 4.6 \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.6em}
+  \begin{tabular}{@{}lrcc@{}}
+    \toprule
+    Paired comparison (6 lineages) & $\Delta$ final success [95\% CI] & Lineages improved & Verdict \\
+    \midrule
+    A$'-$A: reward, switch bank & +24.6 [+14.7, +32.5] & 6/6 & effect \\
+    C$-$B: reward, terminal bank (H3) & +23.0 [+14.8, +30.7] & 6/6 & effect \\
+    B$-$A: near-goal starts, original reward (H2) & +9.0 [$-$5.1, +21.3] & 5/6 & not confirmed \\
+    C$-$A$'$: near-goal starts, gate-free reward & +7.4 [+5.2, +9.8] & 6/6 & effect \\
+    Interaction (C$-$B)$-$(A$'-$A) & $-$1.6 [$-$14.3, +12.0] & 3/6 & not confirmed \\
+    \bottomrule
+  \end{tabular}
+  \caption{Main comparison on 1,728 pushed D0 episodes per lineage (\%; differences in pp). Pick-up is 99.8\% in every arm. Intervals use the two-stage bootstrap over lineages and evaluation seeds. B0 is evaluated on the same seeds and shown for reference only. A recomputation of B$-$A in the later run gives [$-$4.8, +21.3].}
+  \label{tab:main}
+\end{table*}
+
+\subsection{Where final success is decided (H1)}
+\label{sec:h1}
+We decomposed the D0 evaluations of B0 and the 12 retrained policies (1,728 episodes each; 20,511 handoffs) without new training. Fig.~\ref{fig:h1}a counts the first failed stage. Failures before the position stage are the most common (10,481 of 20,511), but their rate is almost the same for every policy (s.d.\ 0.5--5.2\pp\ per subtype). Direction failures range from 4.1\% to 55.3\% of handoffs (s.d.\ 13.3\pp) and hold failures from 0.2\% to 23.3\% (s.d.\ 5.4\pp). In the variance split (Fig.~\ref{fig:h1}c), direction explains 74\%\ci{63}{95}, the hold 27\%\ci{7}{40}, and position $-$2\%. Rank correlations with final success are 0.08 for position and 0.92 for both later stages. \textbf{H1 is supported.} The direction failures sit close to the threshold: in 2,922 of 4,088, the best orientation error while inside 10\,cm was 30--40\textdegree, and in 1,783 of 2,400 broken holds, orientation was the first condition to fail.
+
+\paragraph{The hold reward almost never fires.} To see why policies differ after the position stage, we reran the 13 evaluations while logging the simulator's book velocity. Of 203,594 evaluation steps on which the book was held within 10\,cm and 30\textdegree, 73.4\% (69--77\% per policy) failed the slow-book condition, so the hold term gave nothing. A full 10-step streak occurred on 2 of those steps across all 13 policies. When the book first entered the 10\,cm zone, its median speed was 0.26--0.27\,m/s and 1.3\,rad/s for both later successes and later failures, above the gate. The term in Eq.~\eqref{eq:term} that rewards staying inside 30\textdegree{} was thus close to silent, while the success test, which has no speed limit, kept counting those steps. This observation fixed the design of the H3 experiment.
+
+\subsection{Main comparison: start bank $\times$ reward}
+\label{sec:main}
+We trained four arms, six lineages each, under the controls of Sec.~\ref{sec:setup}: A (switch bank, original reward), A$'$ (switch bank, gate-free), B (terminal bank, original), and C (terminal bank, gate-free). Table~\ref{tab:main} and Fig.~\ref{fig:2x2} give the results.
+
+\textbf{Removing the gate is the largest effect we found.} It raised final success by +24.6\pp\ on the switch bank and +23.0\pp\ on the terminal bank, in all 12 lineage pairs. The two effects are nearly equal; their interaction ($-$1.6\pp) is not distinguishable from zero. Position reach changed little (+4.0 and +1.8\pp), while $\Pr(D|P)$ rose by 61 and 31\pp\ and success given position by 49 and 47\pp. The change therefore acts on the stages that H1 identified. Pick-up and position reach stayed within the protection limits. Floor contact rose on the switch bank (38.3$\rightarrow$44.1\%) and fell slightly on the terminal bank (36.0$\rightarrow$35.3\%); falls stayed at 3.6--4.0\%. Training also became stable: the lineage s.d.\ fell from 11.9 to 6.0\pp\ (A$\rightarrow$A$'$) and from 11.3 to 4.2\pp\ (B$\rightarrow$C). Under the original reward, five of six A lineages ended at or below 0.3\%. On 233 held-out post-grasp states without pushes, C reached 42.9\% against 2.9\% for both A and B.
+
+\textbf{Near-goal start states help once the reward is fixed.} Under the original reward, the terminal bank gave +9.0\pp\ with an interval that includes 0 (H2 not confirmed), because lineage variance was larger than the effect. Under the gate-free reward, the same bank change gave +7.4\pp\ with every lineage improving. Final success rose from 5.0\% (A) to 36.9\% (C), against 21.0\% for B0.
+
+\paragraph{Qualitative example.} Fig.~\ref{fig:qual} shows the same push slot for C and B0. Both receive the book at step 101 in nearly the same state. C turns the book inside the zone and completes the hold at step 179. B0 reaches 13\,cm and 33\textdegree{} and stays outside the orientation limit until the episode ends.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Ablation and Failure Analysis}
+\label{sec:ablation}
+
+\paragraph{Ablation of the key component.} Table~\ref{tab:main} is itself the ablation: A$'$ and C remove the slow-book gate and nothing else, and A and B remove the near-goal states and nothing else. The reward change survives on both banks; the bank change survives only with the gate removed.
+
+\paragraph{Replacing the start-state rule.} We also asked whether a smarter choice of near-goal states adds anything. From the six A$'$ lineages we collected 1,433 direction- or hold-failure states, restored each one exactly and reran it 8 times with fresh action noise. For 501 of them (35.0\%) the outcome was mixed, so the signal exists (pre-set threshold 20\%; with deterministic actions only 4 of 64 states were mixed). We then replaced 117 of the 466 bank states using one of six rules and trained A$'$ for 100 more epochs. Choosing states by branching uncertainty $u=p(1-p)$ with stage quotas reached 36.1\%, against 35.4\% for stage-wise failure rates in the style of~\cite{wong2026erpc}, 34.5\% for uniform failure states and 35.0\% for uniform near-goal states. The main comparison gave +0.7\pp\ci{$-$1.4}{+2.7} (4/6), +0.6\pp\ when the stage-rate arm was trained for extra epochs equal to the branching cost, and +0.0\pp\ci{$-$2.4}{+2.1} on pushes with unseen timing, strength and direction. All six rules averaged about 10\pp\ above simply continuing on the A$'$ bank (24.7\%, two collapsed lineages), although not every one of these intervals excludes 0. Adding near-goal states matters; how they are picked did not, at this bank share (25\%) and training length (Appendix~\ref{app:branch}).
+
+\paragraph{Remaining failures.} (1) \emph{Before the goal.} About half of all episodes never reach 10\,cm in any arm (reach 46--50\%). Of all handoffs in the 13-policy decomposition, 17\% lost the book right after the handoff, 14\% ended early by floor contact or a fall, and 21\% ran out of time while still holding the book. The reward change does not touch this stage, and neither did any switch-timing rule. (2) \emph{The 30\textdegree{} boundary.} C's successes are close to the orientation limit. With a 20\textdegree{} limit, every earlier policy falls below 1\%. A follow-up evaluation (Appendix~\ref{app:pr3}) measured a mean orientation error of 26.5--28.1\textdegree{} in successful windows for every B variant, so successes of C, like those of the original policies, end only a few degrees inside the limit. (3) \emph{Wrong orientation at the right place.} In some episodes C brings the book to 5\,cm but at 60\textdegree{} and never corrects it (Appendix Fig.~\ref{fig:qualfail}). (4) \emph{Training horizon.} 43\% of hold breaks occur after frame 229, where B's training episodes end, although evaluation runs to frame 301. (5) \emph{A weak lineage.} Seed 52004 is the lowest in A$'$ (17.8\%) and C (28.8\%). (6) \emph{Could the policy exploit the missing gate} by sweeping the book through the zone? In the follow-up, the median book speed in the first successful window was 0.17\,m/s for C, the same as for B0, and the share of slow steps was unchanged ($-$0.5\pp\ci{$-$3.3}{+2.4}).
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Discussion and Conclusion}
+\label{sec:conclusion}
+
+\paragraph{Verdict.} H1 is supported: final success between policies differed in direction alignment and the hold, not in reaching the goal. H3 is supported: the hold reward demanded a slow book that the success test never asked for, and deleting that condition raised final success by 23--25\pp\ on both start banks with all lineages improving and with lower seed variance. H2 is supported only under the corrected reward (+7.4\pp); under the original reward the effect was hidden by seed variance. The branching-based selector, which we had considered as a method contribution, gave no measurable benefit, so we do not claim it.
+
+\paragraph{Scope and limits.} All results come from one demonstration, one Fix6 checkpoint and one simulator. Six lineages cannot resolve differences below about 2\pp. Final success here (10-step terminal hold) is not comparable to the strict path-following success of the reproduction stage, which stayed at 1/96 for Fix6. Orientation in successful episodes clusters just under 30\textdegree. A separate run of the A$'$ condition in the follow-up gave 24.6\% instead of 29.5\%, with two collapsed lineages, and we have not found the cause. Two decision metrics were changed before the affected comparisons were inspected (position reach for the retraining study; slow-step ratio for the follow-up speed check), and both changes are recorded in the repository.
+
+\paragraph{Next steps.} Repeat the 2$\times$2 on another demonstration and an independently trained Fix6; evaluate a stricter goal pose (20\textdegree); extend B's training episodes past frame 229; and address the pre-position failures, where most episodes still end.
+
+\paragraph{Contributions.} Both authors (\hname{name_kim}\ and \hname{name_cha}) contributed equally. Together we chose the baseline, built and debugged the environment, designed and ran the experiments, analyzed the results, and wrote the report.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+{
+  \small
+  \bibliographystyle{ieeenat_fullname}
+  \bibliography{refs}
+}
+
+\appendix
+\input{appendix}
+
+\end{document}
