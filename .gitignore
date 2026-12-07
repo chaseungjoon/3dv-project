@@ -32,3 +32,6 @@ AGENTS.md
 
 # Course handouts
 *.pdf
+
+# Project webpage serves the report PDF
+!/webpage/*.pdf

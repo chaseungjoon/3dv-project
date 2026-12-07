@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnosing Terminal Placement Failures in Perturbed Humanoid Book Carrying</title>
+<meta name="description" content="Team 8, T09 final project, CSE 59358-01 3D Machine Intelligence, Fall 2026, Chung-Ang University.">
+<style>
+  body { margin: 0; color: #222; background: #fff;
+         font: 17px/1.6 Georgia, "Times New Roman", "Nanum Myeongjo", serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 48px 20px 64px; }
+  h1 { font-size: 30px; line-height: 1.25; text-align: center; margin: 0 0 18px; font-weight: normal; }
+  h2 { font-size: 21px; font-weight: normal; border-bottom: 1px solid #ddd; padding-bottom: 4px; margin: 40px 0 12px; }
+  .meta { text-align: center; margin: 0; }
+  .authors { font-size: 19px; margin-bottom: 4px; }
+  .affil { color: #555; font-size: 15px; }
+  .links { text-align: center; margin: 22px 0 8px; }
+  .links a { display: inline-block; margin: 0 6px; padding: 6px 16px; border: 1px solid #222;
+             border-radius: 4px; color: #222; text-decoration: none; font-size: 15px; }
+  .links a:hover { background: #222; color: #fff; }
+  a { color: #1f5f9e; }
+  figure { margin: 18px 0; }
+  figure img { width: 100%; height: auto; display: block; }
+  figcaption { font-size: 14.5px; color: #444; margin-top: 8px; }
+  p { text-align: justify; hyphens: auto; }
+  table { border-collapse: collapse; margin: 12px auto; font-size: 15px; }
+  th, td { padding: 4px 12px; text-align: center; }
+  thead th { border-top: 1.5px solid #222; border-bottom: 1px solid #222; font-weight: normal; }
+  tbody tr:last-child td { border-bottom: 1.5px solid #222; }
+  td:first-child, th:first-child { text-align: left; }
+  .note { font-size: 14.5px; color: #444; text-align: center; margin-top: 0; }
+  code { font-size: 15px; }
+  footer { margin-top: 48px; font-size: 14px; color: #666; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Diagnosing Terminal Placement Failures<br>in Perturbed Humanoid Book Carrying</h1>
+<p class="meta authors">김성민 &nbsp;&middot;&nbsp; 차승준</p>
+<p class="meta">Team 8 &nbsp;&middot;&nbsp; Task T09: Wrist-Guided Humanoid Manipulation (baseline: SkillMimic-V2)</p>
+<p class="meta affil">Chung-Ang University, CSE 59358-01 3D Machine Intelligence, Fall 2026</p>
+
+<div class="links">
+  <a href="team08_T09_final_report.pdf">Report (PDF)</a>
+  <a href="https://github.com/chaseungjoon/3dv-project">Code</a>
+</div>
+
+<figure>
+  <img src="assets/key3_2x2.png" alt="Final success of the four arms A, A', B and C, with each training seed shown as a point">
+  <figcaption><b>Key result.</b> Final success under mid-carry pushes, six training seeds per arm.
+  (a) Bars: mean over seeds; dots: individual seeds. (b) Lines join the same seed across arms.
+  Removing the &ldquo;slow book&rdquo; condition from the hold reward (A&rarr;A&prime;, B&rarr;C) raises success
+  in every seed and removes most of the seed-to-seed spread.</figcaption>
+</figure>
+
+<h2>Abstract</h2>
+<p>SkillMimic-V2 learns humanoid&ndash;object interaction from demonstrations, but on the ParaHome
+<code>place_book</code> clip our reproduction never completed the task, even at the paper's training budget.
+We built a pick-and-carry policy (Fix6) and a second policy, B, that takes over after the grasp and finishes
+the placement. A trial succeeds when the held book stays within 10&nbsp;cm and 30&deg; of the goal pose for
+10 consecutive steps. Under mid-carry pushes, changing <em>when</em> to switch to B gave small gains, while
+retraining B with the same reward moved its success between 0% and 29% depending only on the training seed.
+Splitting 20,511 handoffs into stages showed that policies differ not in reaching the goal position but in
+aligning the book and holding it there. B's hold reward also required a slow book (&le;0.20&nbsp;m/s,
+&le;1.2&nbsp;rad/s), a condition the success test does not have, so it withheld reward on 69&ndash;77% of steps
+that already counted as success. Removing only that condition raised final success from 5.0% to 29.5% and from
+14.0% to 36.9% (6/6 seeds each) and cut the seed standard deviation from 11.3 to 4.2&nbsp;pp.</p>
+
+<h2>Main result</h2>
+<p>Four arms of B, trained from the same Fix6 checkpoint with identical PPO settings, six training seeds each,
+evaluated on 1,728 pushed episodes per seed (24 evaluation seeds &times; 72 push conditions).
+Only the start-state bank or only the hold reward differs within a comparison.</p>
+<table>
+  <thead><tr><th>Arm</th><th>Start states</th><th>Hold reward</th><th>Final success (%)</th><th>Seed s.d. (pp)</th></tr></thead>
+  <tbody>
+    <tr><td>A</td><td>switch</td><td>original</td><td>5.0</td><td>11.9</td></tr>
+    <tr><td>A&prime;</td><td>switch</td><td>no speed gate</td><td>29.5</td><td>6.0</td></tr>
+    <tr><td>B</td><td>near-goal</td><td>original</td><td>14.0</td><td>11.3</td></tr>
+    <tr><td>C</td><td>near-goal</td><td>no speed gate</td><td><b>36.9</b></td><td><b>4.2</b></td></tr>
+  </tbody>
+</table>
+<p class="note">Effect of removing the gate: +24.6&nbsp;pp [+14.7, +32.5] (A&prime;&minus;A) and
++23.0&nbsp;pp [+14.8, +30.7] (C&minus;B), 95% bootstrap intervals, 6/6 seeds improved in both.</p>
+
+<figure>
+  <img src="assets/qualitative.png" alt="Same push condition for policy C and the original policy B0 at steps 101, 179 and 299">
+  <figcaption><b>Same push, two policies.</b> Both receive the book at step 101 in nearly the same state.
+  C (top) rotates the book into the 30&deg; zone and completes the hold at step 179; the original B0 (bottom)
+  stays just outside the orientation limit until the episode ends.</figcaption>
+</figure>
+
+<h2>Verdict and limits</h2>
+<p>The hypothesis is supported: a reward condition stricter than the success test, not switch timing, kept B
+from finishing the placement. Near-goal start states add +7.4&nbsp;pp only once the reward is fixed, and a more
+elaborate start-state selector added nothing. All results come from one demonstration, one Fix6 checkpoint and
+one simulator, run as a reduced experiment on a single RTX&nbsp;5070; successful placements still end only a few
+degrees inside the 30&deg; limit. Details, ablations and failure cases are in the <a href="team08_T09_final_report.pdf">report</a>.</p>
+
+<footer>Code commit <code>82cccaf</code> &middot; Fix6 checkpoint <code>fix-6_s0_00003000.pth</code></footer>
+
+</main>
+</body>
+</html>
